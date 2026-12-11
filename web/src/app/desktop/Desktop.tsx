@@ -32,6 +32,18 @@ interface Props {
 export function Desktop({ m, a, onLogout }: Props) {
   const { ui, set } = useUi()
   const navProject = m.proj(ui.nav)
+  const manage = !!navProject && m.canManage(navProject)
+  const [projMenu, setProjMenu] = useState<'menu' | 'confirm' | null>(null)
+  const [projDraft, setProjDraft] = useState<string | null>(null)
+  useEffect(() => {
+    setProjMenu(null)
+    setProjDraft(null)
+  }, [ui.nav])
+  const saveProjName = () => {
+    const name = projDraft?.trim()
+    setProjDraft(null)
+    if (navProject && name && name !== navProject.name) void a.renameProject(navProject.iri, name)
+  }
   const open = m.isOpen
   const q = norm(ui.query.trim())
 
@@ -118,7 +130,63 @@ export function Desktop({ m, a, onLogout }: Props) {
             <header className="hdr">
               <div className="hdr-text anim-rise">
                 <span className="kicker">{kicker}</span>
-                <h1 className="h1">{heading}</h1>
+                {projDraft !== null ? (
+                  <form onSubmit={(e) => (e.preventDefault(), saveProjName())}>
+                    <input
+                      className="h1 proj-rename"
+                      value={projDraft}
+                      autoFocus
+                      maxLength={80}
+                      onChange={(e) => setProjDraft(e.target.value)}
+                      onBlur={saveProjName}
+                      onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setProjDraft(null))}
+                      aria-label="Nom du projet"
+                    />
+                  </form>
+                ) : (
+                  <div className="h1-row">
+                    <h1 className="h1">{heading}</h1>
+                    {manage && !q && (
+                      <div className="proj-menu-wrap">
+                        <button type="button" className="icon-btn icon-btn-32 t-muted" aria-label="Options du projet" aria-expanded={!!projMenu} onClick={() => setProjMenu(projMenu ? null : 'menu')}>
+                          <Icon name="dots" size={18} />
+                        </button>
+                        {projMenu && navProject && (
+                          <div className="col-menu proj-menu anim-pop">
+                            {projMenu === 'menu' ? (
+                              <>
+                                <button type="button" className="menu-item menu-item-sm" onClick={() => (setProjMenu(null), setProjDraft(navProject.name))}>
+                                  <Icon name="edit" size={15} />Renommer le projet
+                                </button>
+                                <button type="button" className="menu-item menu-item-sm t-danger" onClick={() => setProjMenu('confirm')}>
+                                  <Icon name="trash" size={15} />Supprimer le projet
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <div className="confirm-text">
+                                  <span className="confirm-title">Supprimer « {navProject.name} » ?</span>
+                                  <span className="confirm-sub">
+                                    {(() => {
+                                      const n = m.tasks.filter((t) => t.project === navProject.iri).length
+                                      return n ? `Ses ${pl(n, 'tâche', 'tâches')} resteront, sans projet. Ses étapes et son activité seront supprimées.` : 'Ses étapes et son activité seront supprimées.'
+                                    })()}
+                                  </span>
+                                </div>
+                                <button type="button" className="menu-item menu-item-sm t-danger" onClick={() => (setProjMenu(null), void a.deleteProject(navProject.iri, navProject.name))}>
+                                  <Icon name="trash" size={15} />Oui, supprimer
+                                </button>
+                                <button type="button" className="menu-item menu-item-sm t-muted" onClick={() => setProjMenu('menu')}>
+                                  <Icon name="left" size={15} sw={2.2} />Retour
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <p className="sub">{sub}</p>
                 {navProject && !q && (
                   <div className="hdr-members">

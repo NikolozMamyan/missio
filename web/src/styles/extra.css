@@ -71,3 +71,9 @@ button[disabled] { cursor: default; }
 .board::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }
 .list-group { display: flex; align-items: center; gap: 8px; margin: 10px 4px 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .list-group:first-child { margin-top: 0; }
+
+/* Project title: rename / delete menu */
+.h1-row { display: flex; align-items: center; gap: 6px; }
+.proj-menu-wrap { position: relative; }
+.proj-menu { top: 38px; left: 0; right: auto; z-index: 20; }
+.proj-rename { width: 100%; max-width: 640px; border: 0; padding: 0 6px; margin-left: -6px; background: var(--field); color: var(--ink); border-radius: 10px; outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }

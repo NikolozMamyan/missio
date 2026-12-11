@@ -24,8 +24,9 @@ use Symfony\Component\Validator\Constraints as Assert;
         new GetCollection(),
         new Get(),
         new Post(security: "is_granted('ROLE_MEMBER')"),
-        new Patch(security: "is_granted('ROLE_MEMBER')"),
-        new Delete(security: "is_granted('ROLE_ADMIN')"),
+        // Renaming and deleting: team admins and the project's creator.
+        new Patch(security: "is_granted('ROLE_ADMIN') or (is_granted('ROLE_MEMBER') and object.getCreatedBy() == user)"),
+        new Delete(security: "is_granted('ROLE_ADMIN') or (is_granted('ROLE_MEMBER') and object.getCreatedBy() == user)"),
     ],
     normalizationContext: ['groups' => ['project:read']],
     denormalizationContext: ['groups' => ['project:write']],
@@ -64,6 +65,7 @@ class Project implements TeamOwnedInterface
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    #[Groups(['project:read'])]
     private ?User $createdBy = null;
 
     #[ORM\Column]

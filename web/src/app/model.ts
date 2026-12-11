@@ -39,6 +39,7 @@ export interface Proj {
   tag: string
   color: string
   members: Iri[]
+  createdBy: Iri | null
 }
 
 export interface Stg {
@@ -90,6 +91,8 @@ export interface Model {
   firstStageOf: (project: Iri | null) => Stg | undefined
   doneStageOf: (project: Iri | null) => Stg | undefined
   isOpen: (t: TaskVM) => boolean
+  /** Rename / delete: team admins and the project's creator. */
+  canManage: (p: Proj) => boolean
 }
 
 const UNKNOWN: Person = {
@@ -141,7 +144,7 @@ export function useModel(me: Me): Model | null {
     }))
 
     const byIri = new Map(people.map((p) => [p.iri, p]))
-    const pj: Proj[] = projects.data.map((p) => ({ iri: p['@id'], id: p.id, name: p.name, tag: p.tag, color: p.color, members: p.members }))
+    const pj: Proj[] = projects.data.map((p) => ({ iri: p['@id'], id: p.id, name: p.name, tag: p.tag, color: p.color, members: p.members, createdBy: p.createdBy ?? null }))
     const pjByIri = new Map(pj.map((p) => [p.iri, p]))
     const stByIri = new Map(stg.map((s) => [s.iri, s]))
     const team = stg.filter((s) => s.project === null)
@@ -166,6 +169,7 @@ export function useModel(me: Me): Model | null {
       firstStageOf: (p) => stagesOf(p).find((s) => !s.done),
       doneStageOf: (p) => stagesOf(p).find((s) => s.done),
       isOpen: (t) => !doneIris.has(t.stage),
+      canManage: (p) => me.role === 'admin' || (me.role !== 'guest' && p.createdBy === me['@id']),
     }
   }, [me, users.data, stages.data, projects.data, sections.data, tasks.data, subtasks.data])
 }

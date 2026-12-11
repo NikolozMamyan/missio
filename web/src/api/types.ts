@@ -48,6 +48,7 @@ export interface ApiProject {
   tag: string
   color: string
   members: Iri[]
+  createdBy?: Iri | null
 }
 
 export interface ApiSection {

@@ -197,6 +197,20 @@ export function useActions(m: Model) {
           return null
         }
       },
+      async renameProject(p: Iri, name: string) {
+        await patch<ApiProject>(K.projects, p, { name }).catch(() => undefined)
+      },
+      async deleteProject(p: Iri, name: string) {
+        try {
+          await api(path(p), { method: 'DELETE' })
+          set({ nav: 'today', query: '' })
+          // Its tasks become "Sans projet" and its stages go with it.
+          await Promise.all([K.projects, K.tasks, K.stages, K.sections].map((queryKey) => qc.invalidateQueries({ queryKey })))
+          flash(`Projet « ${name} » supprimé · ses tâches sont maintenant sans projet`)
+        } catch (e) {
+          fail(e)
+        }
+      },
       async createSection(project: Iri, name: string) {
         try {
           const s = await api<ApiSection>('/sections', { method: 'POST', body: json({ project, name }) })
