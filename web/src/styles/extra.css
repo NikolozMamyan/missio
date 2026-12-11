@@ -81,3 +81,9 @@ button[disabled] { cursor: default; }
 /* Card drop position */
 .drop-above { position: relative; }
 .drop-above::before { content: ''; position: absolute; left: 4px; right: 4px; top: -7px; height: 3px; border-radius: 3px; background: var(--accent); pointer-events: none; }
+
+/* Sidebar stays in view (theme and team cards included) while the page scrolls */
+@media (min-width: 721px) {
+  .shell { flex-wrap: nowrap; }
+  .side { flex: 0 0 248px; position: sticky; top: 0; align-self: flex-start; height: 100vh; overflow-y: auto; scrollbar-width: thin; }
+}
