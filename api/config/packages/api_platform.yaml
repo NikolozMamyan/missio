@@ -1,0 +1,10 @@
+api_platform:
+    title: Missio API
+    version: 1.0.0
+    defaults:
+        # Session cookie authentication (see security.yaml).
+        stateless: false
+        # Team-sized data sets: the front loads whole collections and joins them client-side.
+        pagination_enabled: false
+        cache_headers:
+            vary: ['Content-Type', 'Authorization', 'Origin']

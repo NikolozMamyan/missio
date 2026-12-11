@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<body style="margin:0;padding:0;background:#F4F3EF;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif;color:#17161C;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F3EF;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border-radius:22px;padding:32px;">
+        <tr><td style="padding-bottom:24px;">
+          <span style="display:inline-block;width:32px;height:32px;border-radius:10px;background:#4B3FE0;color:#FFFFFF;text-align:center;line-height:32px;font-weight:700;">✓</span>
+          <span style="font-size:21px;font-weight:700;letter-spacing:-.03em;vertical-align:middle;padding-left:8px;">missio</span>
+        </td></tr>
+        <tr><td style="font-size:24px;font-weight:600;letter-spacing:-.02em;padding-bottom:12px;">
+          {{ inviter }} t’invite à rejoindre « {{ team }} »
+        </td></tr>
+        <tr><td style="font-size:15px;line-height:1.55;color:#4A4852;padding-bottom:24px;">
+          Bonjour {{ name }},<br><br>
+          {{ inviter }} t’a ajouté·e à son équipe sur Missio, l’organisateur de tâches partagé.
+          Ton pseudo est <strong style="color:#4B3FE0;">@{{ handle }}</strong> : c’est avec lui qu’on te confiera des tâches.
+        </td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ url }}" style="display:inline-block;background:#4B3FE0;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:15px;padding:14px 24px;border-radius:12px;">Choisir mon mot de passe</a>
+        </td></tr>
+        <tr><td style="font-size:12.5px;line-height:1.5;color:#8A8892;">
+          Ce lien est personnel et expire dans 14 jours. Si le bouton ne fonctionne pas, copie cette adresse :<br>
+          <a href="{{ url }}" style="color:#4B3FE0;word-break:break-all;">{{ url }}</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

@@ -1,0 +1,46 @@
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+
+    providers:
+        app_user_provider:
+            entity:
+                class: App\Entity\User
+                property: email
+
+    # admin > member > guest (ROLE_USER)
+    role_hierarchy:
+        ROLE_ADMIN: ROLE_MEMBER
+        ROLE_MEMBER: ROLE_USER
+
+    firewalls:
+        dev:
+            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
+            security: false
+        main:
+            lazy: true
+            provider: app_user_provider
+            # Session cookie auth: the React app is served from the same origin (Vite proxy in dev).
+            json_login:
+                check_path: api_auth_login
+                username_path: email
+                password_path: password
+            login_throttling:
+                max_attempts: 5
+                interval: '15 minutes'
+            logout:
+                path: api_auth_logout
+
+    access_control:
+        - { path: ^/api/auth, roles: PUBLIC_ACCESS }
+        - { path: ^/api/docs, roles: PUBLIC_ACCESS }
+        - { path: ^/api, roles: ROLE_USER }
+
+when@test:
+    security:
+        password_hashers:
+            Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
+                algorithm: auto
+                cost: 4
+                time_cost: 3
+                memory_cost: 10

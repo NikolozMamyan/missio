@@ -1,0 +1,56 @@
+/* Additions to the mockup styles (app.css) for screens and controls that the mockups did not cover. */
+
+#root { min-height: 100vh; }
+
+/* Splash & auth */
+.splash { min-height: 100vh; display: grid; place-items: center; }
+.splash-mark { width: 44px; height: 44px; border-radius: 14px; animation: rise .6s cubic-bezier(.2,.8,.2,1) both; }
+.auth { min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; }
+.auth-card { width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 26px; padding: 32px; box-shadow: 0 40px 90px -30px var(--shadow); display: flex; flex-direction: column; gap: 22px; }
+.auth-brand { padding: 0; }
+.auth-foot { text-align: center; }
+.auth-card .btn[disabled] { opacity: .6; }
+.auth-card input:disabled { color: var(--muted); }
+
+/* Sidebar search */
+.search-btn { cursor: text; }
+.search-input { min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; outline: none; }
+.search-input::placeholder { color: var(--muted); }
+
+/* Team card & account menu */
+.team-open { display: flex; flex-direction: column; gap: 12px; padding: 0; border: 0; background: transparent; text-align: left; color: inherit; }
+.me-wrap { position: relative; }
+.me-btn { padding: 0; border: 0; background: transparent; border-radius: 50%; }
+.me-menu { top: 54px; right: 0; width: 260px; }
+
+/* Drawer editing */
+.title-input { width: 100%; resize: none; overflow: hidden; field-sizing: content; min-height: 1.15em; border: 0; padding: 0; background: transparent; color: var(--ink); outline: none; border-radius: 8px; }
+.title-input:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
+.proj-select { position: relative; padding-right: 8px; }
+.proj-select select { border: 0; background: transparent; color: inherit; font: inherit; outline: none; cursor: pointer; max-width: 240px; }
+.info-row { display: flex; gap: 6px; width: 100%; }
+.info-input { min-width: 0; flex: 1; border: 0; padding: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; outline: none; color-scheme: light dark; }
+.info-time { flex: 0 0 74px; }
+.info-input:disabled { color: var(--muted); }
+.sub-line { display: flex; align-items: center; gap: 6px; }
+.sub-line .sub-row { flex: 1; min-width: 0; }
+.sub-del { opacity: 0; }
+.sub-line:hover .sub-del, .sub-del:focus-visible { opacity: 1; }
+.comment { display: flex; gap: 10px; align-items: flex-start; }
+.comment-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 14px; background: var(--field); flex: 1; }
+.comment-meta { font-size: 12px; color: var(--muted); }
+.comment-text { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+button[disabled] { cursor: default; }
+.status-pill[disabled], .assign[disabled], .chk[disabled], .m-chk[disabled] { opacity: 1; }
+
+/* Invitation links & team panel */
+.link-field { padding-left: 12px; padding-right: 4px; gap: 8px; }
+.link-input { height: 44px; padding: 0 4px; font-size: 13px; color: var(--ink-2); }
+.team-row { display: flex; flex-direction: column; gap: 8px; }
+.team-row-main { display: flex; align-items: center; gap: 12px; }
+.team-row-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.modal .stack-10 { min-width: 0; }
+
+/* Mobile screens added: Équipe, Profil */
+.m-h1-sm { font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 27px; letter-spacing: -.03em; font-weight: 600; }
+.m-app .m-sheet .m-inline-form { margin-top: 6px; }

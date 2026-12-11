@@ -1,0 +1,140 @@
+<?php
+
+namespace App\State;
+
+use ApiPlatform\Metadata\Operation;
+use ApiPlatform\Metadata\Post;
+use ApiPlatform\State\ProcessorInterface;
+use App\Entity\Activity;
+use App\Entity\Comment;
+use App\Entity\Project;
+use App\Entity\Section;
+use App\Entity\Stage;
+use App\Entity\Task;
+use App\Entity\TeamOwnedInterface;
+use App\Entity\User;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
+
+/**
+ * Runs before every API write: attaches new rows to the user's team and author,
+ * fills sensible defaults and records the project activity feed.
+ */
+#[AsDecorator('api_platform.doctrine.orm.state.persist_processor')]
+final class AppPersistProcessor implements ProcessorInterface
+{
+    public function __construct(
+        #[AutowireDecorated] private readonly ProcessorInterface $inner,
+        private readonly Security $security,
+        private readonly EntityManagerInterface $em,
+    ) {
+    }
+
+    public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): mixed
+    {
+        $user = $this->security->getUser();
+        if ($user instanceof User) {
+            $isNew = $operation instanceof Post;
+
+            if ($data instanceof TeamOwnedInterface && $data->getTeam() === null) {
+                $data->setTeam($user->getTeam());
+            }
+
+            match (true) {
+                $data instanceof Task => $this->task($data, $user, $isNew, $context['previous_data'] ?? null),
+                $data instanceof Project => $isNew ? $this->newProject($data, $user) : null,
+                $data instanceof Comment => $isNew ? $this->newComment($data, $user) : null,
+                $data instanceof Stage => $isNew ? $this->newStage($data) : null,
+                $data instanceof Section => $isNew && $data->getPosition() === 0 ? $this->newSection($data) : null,
+                default => null,
+            };
+        }
+
+        return $this->inner->process($data, $operation, $uriVariables, $context);
+    }
+
+    private function task(Task $task, User $user, bool $isNew, mixed $previous): void
+    {
+        if ($task->getStage() === null) {
+            $task->setStage($this->firstOpenStage($user));
+        }
+        // A section always belongs to the task's project.
+        $section = $task->getSection();
+        if ($section !== null) {
+            if ($task->getProject() === null) {
+                $task->setProject($section->getProject());
+            } elseif ($section->getProject() !== $task->getProject()) {
+                $task->setSection(null);
+            }
+        }
+
+        $project = $task->getProject();
+        if ($isNew) {
+            $task->setCreatedBy($user);
+            if ($project) {
+                $assignee = $task->getAssignee();
+                $for = $assignee && $assignee !== $user ? ' pour @' . $assignee->getHandle() : '';
+                $this->log($project, $user, 'task.created', 'a ajouté « ' . $task->getTitle() . ' »' . $for);
+            }
+            return;
+        }
+
+        if ($project && $previous instanceof Task && !$previous->isDone() && $task->isDone()) {
+            $this->log($project, $user, 'task.completed', 'a terminé « ' . $task->getTitle() . ' »');
+        }
+    }
+
+    private function newProject(Project $project, User $user): void
+    {
+        $project->setCreatedBy($user);
+        $project->addMember($user);
+        $this->log($project, $user, 'project.created', 'a créé le projet');
+    }
+
+    private function newComment(Comment $comment, User $user): void
+    {
+        $comment->setAuthor($user);
+        $task = $comment->getTask();
+        if ($task?->getProject()) {
+            $this->log($task->getProject(), $user, 'comment.created', 'a commenté « ' . $task->getTitle() . ' »', $comment->getBody());
+        }
+    }
+
+    /** New stages go right before the "done" stage, which always stays last. */
+    private function newStage(Stage $stage): void
+    {
+        $stages = $this->em->getRepository(Stage::class)->findBy(['team' => $stage->getTeam()], ['position' => 'ASC']);
+        $position = 0;
+        $done = null;
+        foreach ($stages as $s) {
+            if ($s->isDone()) {
+                $done = $s;
+            } else {
+                $position = max($position, $s->getPosition() + 1);
+            }
+        }
+        $stage->setPosition($position);
+        $done?->setPosition($position + 1);
+    }
+
+    private function newSection(Section $section): void
+    {
+        $max = $this->em->createQuery('SELECT MAX(s.position) FROM ' . Section::class . ' s WHERE s.project = :p')
+            ->setParameter('p', $section->getProject())
+            ->getSingleScalarResult();
+        $section->setPosition(((int) $max) + 1);
+    }
+
+    private function firstOpenStage(User $user): ?Stage
+    {
+        return $this->em->getRepository(Stage::class)->findOneBy(['team' => $user->getTeam(), 'done' => false], ['position' => 'ASC'])
+            ?? $this->em->getRepository(Stage::class)->findOneBy(['team' => $user->getTeam()], ['position' => 'ASC']);
+    }
+
+    private function log(Project $project, User $actor, string $type, string $text, ?string $quote = null): void
+    {
+        $this->em->persist(new Activity($project, $actor, $type, $text, $quote));
+    }
+}
