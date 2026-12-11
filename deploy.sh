@@ -13,7 +13,7 @@ BUILD="$(mktemp -d)"
 trap 'rm -rf "$BUILD"' EXIT
 
 echo "→ Build du front"
-(cd "$ROOT/web" && npm ci --no-audit --no-fund >/dev/null && npm run build >/dev/null)
+(cd "$ROOT/web" && { [ -d node_modules/.bin ] || npm ci --no-audit --no-fund >/dev/null; } && npm run build >/dev/null)
 
 echo "→ Préparation de l'archive"
 mkdir -p "$BUILD/app"
