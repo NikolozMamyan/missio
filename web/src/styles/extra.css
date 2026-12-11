@@ -24,7 +24,7 @@
 .me-menu { top: 54px; right: 0; width: 260px; }
 
 /* Drawer editing */
-.title-input { width: 100%; resize: none; overflow: hidden; field-sizing: content; min-height: 1.15em; border: 0; padding: 0; background: transparent; color: var(--ink); outline: none; border-radius: 8px; }
+.title-input { width: 100%; resize: none; overflow: hidden; min-height: 1.15em; overflow-wrap: anywhere; border: 0; padding: 0; background: transparent; color: var(--ink); outline: none; border-radius: 8px; }
 .title-input:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
 .proj-select { position: relative; padding-right: 8px; }
 .proj-select select { border: 0; background: transparent; color: inherit; font: inherit; outline: none; cursor: pointer; max-width: 240px; }

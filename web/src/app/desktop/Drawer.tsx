@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import type { ApiComment } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
 import { Icon, Tick } from '../../components/Icon'
@@ -16,6 +16,14 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
   const [title, setTitle] = useState(t?.title ?? '')
   const [subDraft, setSubDraft] = useState('')
   const [comment, setComment] = useState('')
+  const titleRef = useRef<HTMLTextAreaElement>(null)
+  // Grow the title field to show long titles in full.
+  useLayoutEffect(() => {
+    const el = titleRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = el.scrollHeight + 'px'
+  }, [title, ui.openId])
   const comments = useQuery({
     queryKey: K.comments(ui.openId ?? ''),
     queryFn: () => fetchList<ApiComment>('/comments?task=' + encodeURIComponent(ui.openId ?? '')),
@@ -71,8 +79,9 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
         {edit ? (
           <textarea
             className="drawer-title title-input"
+            ref={titleRef}
             value={title}
-            rows={2}
+            rows={1}
             onChange={(e) => setTitle(e.target.value.replace(/\n/g, ''))}
             onBlur={saveTitle}
             onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
