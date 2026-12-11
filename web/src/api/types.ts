@@ -37,6 +37,8 @@ export interface ApiStage {
   color: string
   position: number
   done: boolean
+  /** Absent: the team's stages, used by tasks without a project. */
+  project?: Iri
 }
 
 export interface ApiProject {

@@ -87,7 +87,7 @@ function TodayScreen({ m, a }: { m: Model; a: Actions }) {
   const open = m.isOpen
   const mine = (t: TaskVM) => t.assignee === m.me.iri
   const list = m.tasks.filter((t) => (ui.mFilter === 'all' ? true : ui.mFilter === 'mine' ? mine(t) : !mine(t)))
-  const doing = (t: TaskVM) => t.stage !== m.firstStage?.iri
+  const doing = (t: TaskVM) => t.stage !== m.firstStageOf(t.project)?.iri
   const todayOpen = list.filter((t) => open(t) && isOfDay(m, t)).sort((x, y) => Number(y.prio) - Number(x.prio) || Number(doing(y)) - Number(doing(x)))
   const later = list.filter((t) => open(t) && !isOfDay(m, t)).sort((x, y) => (x.due ?? '9999').localeCompare(y.due ?? '9999'))
   const done = list.filter((t) => !open(t) && isOfDay(m, t))
@@ -472,7 +472,7 @@ function ProjectDetail({ m, a, pr }: { m: Model; a: Actions; pr: Proj }) {
                         <span className={cx('m-card-title fs-145', done && 'is-done')}>{t.title}</span>
                         <span className="m-meta">
                           <span className={today && !done ? 't-due' : undefined}>{done ? 'Terminée' : dueLabel(t.due) + (t.time ? ' · ' + t.time : '')}</span>
-                          {!done && t.stage !== m.firstStage?.iri && <span className="t-accent fw600">{m.stage(t.stage).label}</span>}
+                          {!done && t.stage !== m.firstStageOf(t.project)?.iri && <span className="t-accent fw600">{m.stage(t.stage).label}</span>}
                           {t.prio && !done && <span className="t-warn fw600">Urgent</span>}
                         </span>
                       </div>

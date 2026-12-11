@@ -94,7 +94,7 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
         <div className="stack-10">
           <span className="field-label">Étape</span>
           <div role="group" aria-label="Étape" className="wrap-6">
-            {m.stages.map((x) => {
+            {m.stagesOf(t.project ?? null).map((x) => {
               const on = t.stage === x.iri
               return (
                 <button key={x.iri} type="button" disabled={!edit} className={cx('status-pill', on && 'is-on')} aria-pressed={on} onClick={() => void a.patchTask(t, { stage: x.iri })}>

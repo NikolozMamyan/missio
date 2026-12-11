@@ -13,6 +13,7 @@ use App\Entity\Task;
 use App\Entity\Team;
 use App\Entity\User;
 use App\Enum\MemberRole;
+use App\Service\Stages;
 use App\Service\TeamFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -34,6 +35,7 @@ final class DemoCommand extends Command
         private readonly EntityManagerInterface $em,
         private readonly TeamFactory $factory,
         private readonly UserPasswordHasherInterface $hasher,
+        private readonly Stages $stageSets,
     ) {
         parent::__construct();
     }
@@ -78,10 +80,9 @@ final class DemoCommand extends Command
         }
         $this->em->flush();
 
-        $stages = [];
-        foreach ($this->em->getRepository(Stage::class)->findBy(['team' => $team], ['position' => 'ASC']) as $i => $stage) {
-            $stages[['todo', 'doing', 'done'][$i]] = $stage;
-        }
+        // Stage sets keyed by project key ('' = tasks without a project).
+        $keys = ['todo', 'doing', 'done'];
+        $stages = ['' => array_combine($keys, $this->em->getRepository(Stage::class)->findBy(['team' => $team, 'project' => null], ['position' => 'ASC']))];
 
         $projects = [];
         $sections = [];
@@ -97,6 +98,7 @@ final class DemoCommand extends Command
             }
             $this->em->persist($project);
             $projects[$key] = $project;
+            $stages[$key] = array_combine($keys, $this->stageSets->createDefaults($team, $project));
             $pos = 0;
             foreach ($groups as $gKey => $gName) {
                 $sections[$gKey] = (new Section())->setProject($project)->setName($gName)->setPosition($pos++);
@@ -136,7 +138,7 @@ final class DemoCommand extends Command
                 ->setProject($p ? $projects[$p] : null)->setSection($g ? $sections[$g] : null)
                 ->setAssignee($people[$who])->setCreatedBy($me)
                 ->setDueDate($dates[$due])->setDueTime($time ? new \DateTimeImmutable('1970-01-01 ' . $time) : null)
-                ->setUrgent($urgent)->setStage($stages[$stage])->setPosition(count($tasks));
+                ->setUrgent($urgent)->setStage($stages[$p ?? ''][$stage])->setPosition(count($tasks));
             $this->em->persist($task);
             foreach ($subs as $i => [$subTitle, $done]) {
                 $this->em->persist((new Subtask())->setTask($task)->setTitle($subTitle)->setDone($done)->setPosition($i));

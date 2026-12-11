@@ -13,15 +13,16 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Board column of the team's workflow ("À faire", "En cours", …).
- * Exactly one stage per team is "done"; it is created with the team and cannot be deleted.
+ * Board column of a project's workflow ("À faire", "En cours", …).
+ * Each project has its own stages; those without a project serve tasks that have none.
+ * Each set has exactly one "done" stage; it is created with the set and cannot be deleted.
  */
 #[ORM\Entity]
 #[ApiResource(
     operations: [
         new GetCollection(),
         new Get(),
-        new Post(security: "is_granted('ROLE_MEMBER')"),
+        new Post(security: "is_granted('ROLE_MEMBER')", denormalizationContext: ['groups' => ['stage:write', 'stage:create']]),
         new Patch(security: "is_granted('ROLE_MEMBER')"),
         new Delete(security: "is_granted('ROLE_MEMBER') and not object.isDone()"),
     ],
@@ -38,6 +39,12 @@ class Stage implements TeamOwnedInterface
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?Team $team = null;
+
+    /** Null = the team's stages for tasks without a project. Set on creation only. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'CASCADE')]
+    #[Groups(['stage:read', 'stage:create'])]
+    private ?Project $project = null;
 
     #[ORM\Column(length: 60)]
     #[Assert\NotBlank, Assert\Length(max: 60)]
@@ -61,6 +68,9 @@ class Stage implements TeamOwnedInterface
 
     public function getTeam(): ?Team { return $this->team; }
     public function setTeam(Team $team): static { $this->team = $team; return $this; }
+
+    public function getProject(): ?Project { return $this->project; }
+    public function setProject(?Project $project): static { $this->project = $project; return $this; }
 
     public function getLabel(): string { return $this->label; }
     public function setLabel(string $label): static { $this->label = $label; return $this; }

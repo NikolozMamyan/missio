@@ -17,7 +17,7 @@ export function decorate(m: Model, t: TaskVM, justAdded: string | null) {
     st,
     done,
     prioHigh: t.prio && !done,
-    midStage: !done && t.stage !== m.firstStage?.iri,
+    midStage: !done && t.stage !== m.firstStageOf(t.project)?.iri,
     projName: pr ? pr.name : 'Sans projet',
     projColor: pr ? pr.color : 'var(--check)',
     dueLabel: (late ? 'En retard · ' : '') + dueLabel(t.due) + (t.time ? ' · ' + t.time : ''),

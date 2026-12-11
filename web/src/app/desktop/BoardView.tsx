@@ -12,9 +12,37 @@ import { decorate, DueMeta } from './task'
 
 export const STAGE_PALETTE = ['#E07B2E', '#D6457A', '#2F7DE1', '#C79A00', '#7A4FE0', '#0E8F7E']
 
+/** A board column: one stage in a project, or same-name stages of several projects merged. */
+interface Col extends Stg {
+  iris: Set<string>
+}
+
+/** Columns outside a project: the team's stages, then other names in project order, "done" last. */
+function mergedCols(m: Model): Col[] {
+  const open = new Map<string, Col>()
+  let done: Col | null = null
+  for (const p of [null, ...m.projects.map((x) => x.iri)]) {
+    for (const s of m.stagesOf(p)) {
+      const key = s.done ? '' : norm(s.label)
+      const col = s.done ? done : open.get(key)
+      if (col) col.iris.add(s.iri)
+      else if (s.done) done = { ...s, iris: new Set([s.iri]) }
+      else open.set(key, { ...s, iris: new Set([s.iri]) })
+    }
+  }
+  return [...open.values(), ...(done ? [done] : [])]
+}
+
 export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView }) {
   const { ui, set, flash } = useUi()
-  const stages = m.stages
+  const project = m.proj(ui.nav)?.iri ?? null
+  // Stages are edited inside a project only; other views mix several projects.
+  const own = !!project
+  const stages = m.stagesOf(project)
+  const cols: Col[] = own ? stages.map((s) => ({ ...s, iris: new Set([s.iri]) })) : mergedCols(m)
+  /** The stage of the task's project that a column stands for. */
+  const stageFor = (taskProject: string | null, c: Col) =>
+    m.stagesOf(taskProject).find((s) => c.iris.has(s.iri) || (c.done ? s.done : !s.done && norm(s.label) === norm(c.label)))
   const drag = useRef<{ card?: string; stage?: string }>({})
   const [over, setOver] = useState<{ col: string; stage: boolean } | null>(null)
   const [draggingCol, setDraggingCol] = useState<string | null>(null)
@@ -40,14 +68,17 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
     void a.reorderStages(rest, { prev: stages, label: moving.label })
   }
 
-  const onDrop = (e: DragEvent, c: Stg) => {
+  const onDrop = (e: DragEvent, c: Col) => {
     e.preventDefault()
     const { card, stage } = drag.current
     endDrag()
     if (stage) moveStageTo(stage, c)
     else if (card) {
       const t = m.tasks.find((x) => x.iri === card)
-      if (t) void a.moveCard(t, c)
+      if (!t) return
+      const target = stageFor(t.project, c)
+      if (target) void a.moveCard(t, target)
+      else flash(`L’étape « ${c.label} » n’existe pas dans le projet ${m.proj(t.project)?.name ?? ''}`)
     }
   }
 
@@ -61,16 +92,17 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
     void a.reorderStages(order)
   }
 
-  const submitCard = async (e: FormEvent, c: Stg) => {
+  const submitCard = async (e: FormEvent, c: Col) => {
     e.preventDefault()
     const r = parse(m, ui.cardDraft)
     if (!r.title) return set({ addingCard: null })
     set({ cardDraft: '' })
+    const p = r.project ?? project
     const t = await a.createTask({
       title: r.title,
-      stage: c.iri,
+      stage: stageFor(p, c)?.iri ?? null,
       assignee: r.assignee ?? m.me.iri,
-      project: r.project ?? m.proj(ui.nav)?.iri ?? null,
+      project: p,
       dueDate: r.due ?? todayIso(),
       urgent: r.prio,
     })
@@ -90,19 +122,19 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
     if (!label) return
     const used = [...stages.map((s) => s.color), ui.stageColor]
     set({ addingStage: false, stageDraft: '', stageColor: STAGE_PALETTE.find((c) => !used.includes(c)) ?? STAGE_PALETTE[0] })
-    void a.createStage(label, ui.stageColor)
+    void a.createStage(label, ui.stageColor, project)
   }
 
   return (
     <div className="stack-12">
       <div className="board-head">
-        <h2 className="section-label">Ton flux · {stages.length} étapes</h2>
-        {edit && <span className="t-muted fs-125">Glisse les cartes d’une étape à l’autre, et les étapes par leur poignée ⠿</span>}
+        <h2 className="section-label">{own ? 'Étapes du projet' : 'Tous les projets'} · {cols.length} étapes</h2>
+        {edit && own && <span className="t-muted fs-125">Glisse les cartes d’une étape à l’autre, et les étapes par leur poignée ⠿</span>}
       </div>
       <div className="board hscroll">
-        {stages.map((c, ci) => {
-          const cards = v.filtered.filter((t) => t.stage === c.iri)
-          const total = m.tasks.filter((t) => t.stage === c.iri).length
+        {cols.map((c, ci) => {
+          const cards = v.filtered.filter((t) => c.iris.has(t.stage))
+          const total = m.tasks.filter((t) => c.iris.has(t.stage)).length
           const menuOpen = ui.colMenu === c.iri
           const renaming = ui.renaming === c.iri
           const canLeft = !c.done && ci > 0
@@ -120,8 +152,8 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
             >
               <div
                 className="colhead"
-                draggable={edit && !c.done && !renaming}
-                title={c.done ? '« Terminé » reste toujours la dernière étape' : edit ? 'Glisse pour déplacer l’étape' : undefined}
+                draggable={edit && own && !c.done && !renaming}
+                title={c.done ? 'L’étape « terminé » reste toujours la dernière' : edit && own ? 'Glisse pour déplacer l’étape' : undefined}
                 onDragStart={(e) => {
                   if (e.target !== e.currentTarget) return
                   drag.current = { stage: c.iri }
@@ -134,7 +166,7 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
                 }}
                 onDragEnd={endDrag}
               >
-                {!c.done && edit && <Grip />}
+                {!c.done && edit && own && <Grip />}
                 {c.done && <Icon name="lock" size={14} className="col-lock" />}
                 <span className="dot10" style={{ background: c.color }} />
                 {renaming ? (
@@ -152,7 +184,7 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
                   <h3 className="col-title">{c.label}</h3>
                 )}
                 <span className="col-count">{cards.length}</span>
-                {edit && (
+                {edit && own && (
                   <button
                     type="button"
                     className="icon-btn icon-btn-32 t-muted"
@@ -246,7 +278,7 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
           )
         })}
 
-        {edit && (ui.addingStage ? (
+        {edit && own && (ui.addingStage ? (
           <form className="stage-form anim-chip" onSubmit={submitStage} aria-label="Nouvelle étape">
             <label htmlFor="stage-name" className="label-13">Nom de la nouvelle étape</label>
             <input id="stage-name" className="input-field" value={ui.stageDraft} autoFocus onChange={(e) => set({ stageDraft: e.target.value })} autoComplete="off" placeholder="ex. À valider, En attente…" />

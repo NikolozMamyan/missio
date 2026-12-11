@@ -25,10 +25,10 @@ export const loadOf = (m: Model, p: Person) => m.tasks.filter((t) => m.isOpen(t)
 /** "Léa a 4 tâches ouvertes, Sofia n’en a aucune" → offer to hand over one not-started task. */
 export function workloadSuggestion(m: Model) {
   const team = m.people.filter((p) => !p.isMe && !p.invited && p.role !== 'guest').map((p) => ({ p, n: loadOf(m, p) }))
-  if (team.length < 2 || !m.firstStage) return null
+  if (team.length < 2) return null
   const busy = team.reduce((a, b) => (b.n > a.n ? b : a))
   const light = team.reduce((a, b) => (b.n < a.n ? b : a))
-  const movable = m.tasks.find((t) => t.assignee === busy.p.iri && t.stage === m.firstStage!.iri)
+  const movable = m.tasks.find((t) => t.assignee === busy.p.iri && t.stage === m.firstStageOf(t.project)?.iri)
   if (!movable || busy.n - light.n < 2) return null
   return { busy, light, movable }
 }

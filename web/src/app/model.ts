@@ -48,6 +48,7 @@ export interface Stg {
   color: string
   position: number
   done: boolean
+  project: Iri | null
 }
 
 export interface Sect {
@@ -84,8 +85,10 @@ export interface Model {
   person: (iri: Iri | null | undefined) => Person
   proj: (iri: Iri | null | undefined) => Proj | undefined
   stage: (iri: Iri) => Stg
-  firstStage: Stg | undefined
-  doneStage: Stg | undefined
+  /** Stages of a project (null = tasks without a project), done last. */
+  stagesOf: (project: Iri | null) => Stg[]
+  firstStageOf: (project: Iri | null) => Stg | undefined
+  doneStageOf: (project: Iri | null) => Stg | undefined
   isOpen: (t: TaskVM) => boolean
 }
 
@@ -127,7 +130,7 @@ export function useModel(me: Me): Model | null {
     }
 
     const stg: Stg[] = stages.data
-      .map((s) => ({ iri: s['@id'], id: s.id, label: s.label, color: s.color, position: s.position, done: s.done }))
+      .map((s) => ({ iri: s['@id'], id: s.id, label: s.label, color: s.color, position: s.position, done: s.done, project: s.project ?? null }))
       .sort((a, b) => Number(a.done) - Number(b.done) || a.position - b.position)
     const doneIris = new Set(stg.filter((s) => s.done).map((s) => s.iri))
 
@@ -141,6 +144,12 @@ export function useModel(me: Me): Model | null {
     const pj: Proj[] = projects.data.map((p) => ({ iri: p['@id'], id: p.id, name: p.name, tag: p.tag, color: p.color, members: p.members }))
     const pjByIri = new Map(pj.map((p) => [p.iri, p]))
     const stByIri = new Map(stg.map((s) => [s.iri, s]))
+    const team = stg.filter((s) => s.project === null)
+    // A project without stages of its own (not created through the API) uses the team's.
+    const stagesOf = (p: Iri | null) => {
+      const own = p ? stg.filter((s) => s.project === p) : team
+      return own.length ? own : team
+    }
 
     return {
       me: meP,
@@ -153,8 +162,9 @@ export function useModel(me: Me): Model | null {
       person: (iri) => (iri && byIri.get(iri)) || UNKNOWN,
       proj: (iri) => (iri ? pjByIri.get(iri) : undefined),
       stage: (iri) => stByIri.get(iri) ?? stg[0],
-      firstStage: stg.find((s) => !s.done),
-      doneStage: stg.find((s) => s.done),
+      stagesOf,
+      firstStageOf: (p) => stagesOf(p).find((s) => !s.done),
+      doneStageOf: (p) => stagesOf(p).find((s) => s.done),
       isOpen: (t) => !doneIris.has(t.stage),
     }
   }, [me, users.data, stages.data, projects.data, sections.data, tasks.data, subtasks.data])

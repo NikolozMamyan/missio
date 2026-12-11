@@ -13,6 +13,7 @@ use App\Entity\Stage;
 use App\Entity\Task;
 use App\Entity\TeamOwnedInterface;
 use App\Entity\User;
+use App\Service\Stages;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
@@ -29,6 +30,7 @@ final class AppPersistProcessor implements ProcessorInterface
         #[AutowireDecorated] private readonly ProcessorInterface $inner,
         private readonly Security $security,
         private readonly EntityManagerInterface $em,
+        private readonly Stages $stages,
     ) {
     }
 
@@ -57,9 +59,6 @@ final class AppPersistProcessor implements ProcessorInterface
 
     private function task(Task $task, User $user, bool $isNew, mixed $previous): void
     {
-        if ($task->getStage() === null) {
-            $task->setStage($this->firstOpenStage($user));
-        }
         // A section always belongs to the task's project.
         $section = $task->getSection();
         if ($section !== null) {
@@ -71,6 +70,12 @@ final class AppPersistProcessor implements ProcessorInterface
         }
 
         $project = $task->getProject();
+        // The stage always comes from the task's project (same label when the project changes).
+        $stage = $this->stages->resolve($task->getStage(), $user->getTeam(), $project);
+        if ($stage !== $task->getStage()) {
+            $task->setStage($stage);
+        }
+
         if ($isNew) {
             $task->setCreatedBy($user);
             if ($project) {
@@ -90,6 +95,7 @@ final class AppPersistProcessor implements ProcessorInterface
     {
         $project->setCreatedBy($user);
         $project->addMember($user);
+        $this->stages->createDefaults($user->getTeam(), $project);
         $this->log($project, $user, 'project.created', 'a créé le projet');
     }
 
@@ -102,10 +108,10 @@ final class AppPersistProcessor implements ProcessorInterface
         }
     }
 
-    /** New stages go right before the "done" stage, which always stays last. */
+    /** New stages go right before the "done" stage of their set, which always stays last. */
     private function newStage(Stage $stage): void
     {
-        $stages = $this->em->getRepository(Stage::class)->findBy(['team' => $stage->getTeam()], ['position' => 'ASC']);
+        $stages = $this->em->getRepository(Stage::class)->findBy(['team' => $stage->getTeam(), 'project' => $stage->getProject()], ['position' => 'ASC']);
         $position = 0;
         $done = null;
         foreach ($stages as $s) {
@@ -125,12 +131,6 @@ final class AppPersistProcessor implements ProcessorInterface
             ->setParameter('p', $section->getProject())
             ->getSingleScalarResult();
         $section->setPosition(((int) $max) + 1);
-    }
-
-    private function firstOpenStage(User $user): ?Stage
-    {
-        return $this->em->getRepository(Stage::class)->findOneBy(['team' => $user->getTeam(), 'done' => false], ['position' => 'ASC'])
-            ?? $this->em->getRepository(Stage::class)->findOneBy(['team' => $user->getTeam()], ['position' => 'ASC']);
     }
 
     private function log(Project $project, User $actor, string $type, string $text, ?string $quote = null): void

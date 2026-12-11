@@ -44,7 +44,7 @@ export function Desktop({ m, a, onLogout }: Props) {
     return t.project === ui.nav
   }
   const filtered = m.tasks.filter(inNav)
-  const first = m.firstStage
+  const started = (t: TaskVM) => t.stage !== m.firstStageOf(t.project)?.iri
   const countFor = (f: (t: TaskVM) => boolean) => m.tasks.filter((t) => open(t) && f(t)).length
   const counts = {
     today: countFor((t) => isOfDay(m, t)),
@@ -84,7 +84,7 @@ export function Desktop({ m, a, onLogout }: Props) {
 
   const view: DesktopView = {
     filtered,
-    openList: filtered.filter(open).sort((x, y) => Number(y.stage !== first?.iri) - Number(x.stage !== first?.iri)),
+    openList: filtered.filter(open).sort((x, y) => Number(started(y)) - Number(started(x))),
     doneList: filtered.filter((t) => !open(t)),
   }
   const isList = ui.view === 'list'

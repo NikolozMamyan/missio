@@ -68,10 +68,11 @@ export function useActions(m: Model) {
         return r
       })
 
-    /** An open stage always exists: recreate "À faire" if all were deleted. */
-    async function openStage(): Promise<Iri> {
-      if (m.firstStage) return m.firstStage.iri
-      const s = await api<ApiStage>('/stages', { method: 'POST', body: json({ label: 'À faire', color: '#9C9AA3' }) })
+    /** A project always has an open stage: recreate "À faire" if all were deleted. */
+    async function openStage(project: Iri | null): Promise<Iri> {
+      const first = m.firstStageOf(project)
+      if (first) return first.iri
+      const s = await api<ApiStage>('/stages', { method: 'POST', body: json({ label: 'À faire', color: '#9C9AA3', project: project ?? undefined }) })
       void qc.invalidateQueries({ queryKey: K.stages })
       return s['@id']
     }
@@ -80,7 +81,7 @@ export function useActions(m: Model) {
       try {
         const t = await api<ApiTask>('/tasks', {
           method: 'POST',
-          body: json({ assignee: m.me.iri, ...data, stage: data.stage ?? (await openStage()) }),
+          body: json({ assignee: m.me.iri, ...data, stage: data.stage ?? (await openStage(data.project ?? null)) }),
         })
         await qc.cancelQueries({ queryKey: K.tasks })
         setList<ApiTask>(K.tasks, (l) => [t, ...l.filter((x) => x['@id'] !== t['@id'])])
@@ -114,7 +115,7 @@ export function useActions(m: Model) {
       async toggle(t: TaskVM, ctx: 'd' | 'm' | 'p' = 'd') {
         const wasOpen = m.isOpen(t)
         const prevStage = t.stage
-        const target = wasOpen ? m.doneStage?.iri : await openStage()
+        const target = wasOpen ? m.doneStageOf(t.project)?.iri : await openStage(t.project)
         if (!target) return
         await patchTask(t, { stage: target })
         if (!wasOpen) return
@@ -212,11 +213,11 @@ export function useActions(m: Model) {
       async renameStage(s: Stg, label: string) {
         await patch<ApiStage>(K.stages, s.iri, { label }).catch(() => undefined)
       },
-      async createStage(label: string, color: string) {
+      async createStage(label: string, color: string, project: Iri | null) {
         try {
-          await api<ApiStage>('/stages', { method: 'POST', body: json({ label, color }) })
+          await api<ApiStage>('/stages', { method: 'POST', body: json({ label, color, project: project ?? undefined }) })
           await qc.invalidateQueries({ queryKey: K.stages }) // the server also moves "Terminé"
-          flash(`Étape « ${label} » ajoutée à ton flux`)
+          flash(`Étape « ${label} » ajoutée`)
         } catch (e) {
           fail(e)
         }

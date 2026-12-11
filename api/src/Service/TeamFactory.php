@@ -2,7 +2,6 @@
 
 namespace App\Service;
 
-use App\Entity\Stage;
 use App\Entity\Team;
 use App\Entity\User;
 use App\Enum\MemberRole;
@@ -12,15 +11,10 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 /** Creates a team with its default workflow and its first admin. Does not flush. */
 final class TeamFactory
 {
-    public const DEFAULT_STAGES = [
-        ['À faire', '#9C9AA3', false],
-        ['En cours', '#4B3FE0', false],
-        ['Terminé', '#0E8F7E', true],
-    ];
-
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly UserPasswordHasherInterface $hasher,
+        private readonly Stages $stages,
     ) {
     }
 
@@ -29,9 +23,7 @@ final class TeamFactory
         $team = (new Team())->setName($teamName);
         $this->em->persist($team);
 
-        foreach (self::DEFAULT_STAGES as $i => [$label, $color, $done]) {
-            $this->em->persist((new Stage())->setTeam($team)->setLabel($label)->setColor($color)->setPosition($i)->setDone($done));
-        }
+        $this->stages->createDefaults($team, null);
 
         $admin = (new User())
             ->setTeam($team)
