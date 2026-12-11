@@ -94,7 +94,8 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
     pan.current = null
     setPanning(false)
   }
-  const [over, setOver] = useState<{ col: string; stage: boolean } | null>(null)
+  /** `before`: card the dragged one will land above ('end' = bottom of the column). */
+  const [over, setOver] = useState<{ col: string; stage: boolean; before?: string } | null>(null)
   const [draggingCol, setDraggingCol] = useState<string | null>(null)
   const edit = m.canEdit
 
@@ -121,13 +122,17 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
   const onDrop = (e: DragEvent, c: Col) => {
     e.preventDefault()
     const { card, stage } = drag.current
+    const before = over?.before
     endDrag()
     if (stage) moveStageTo(stage, c)
     else if (card) {
       const t = m.tasks.find((x) => x.iri === card)
       if (!t) return
       const target = stageFor(t.project, c, t.stage)
-      if (target) void a.moveCard(t, target)
+      const list = v.filtered.filter((x) => c.iris.has(x.stage) && x.iri !== card).map((x) => x.iri)
+      const at = before && before !== 'end' ? list.indexOf(before) : -1
+      list.splice(at < 0 ? list.length : at, 0, card)
+      if (target) void a.placeCard(t, target, list)
       else flash(`Le projet ${m.proj(t.project)?.name ?? ''} n’a pas d’étape « en cours »`)
     }
   }
@@ -211,7 +216,20 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
             <div
               key={c.iri}
               className={cx('col', over?.col === c.iri && (over.stage ? 'is-over-stage' : 'is-over'), draggingCol === c.iri && 'is-dragging')}
-              onDragOver={(e) => edit && e.preventDefault()}
+              onDragOver={(e) => {
+                if (!edit) return
+                e.preventDefault()
+                if (!drag.current.card) return
+                // Above or below the hovered card, by its middle; elsewhere in the column: at the bottom.
+                const el = (e.target as HTMLElement).closest<HTMLElement>('.kcard')
+                let before = 'end'
+                if (el?.dataset.iri) {
+                  const r = el.getBoundingClientRect()
+                  const next = (el.nextElementSibling as HTMLElement | null)?.dataset.iri
+                  before = e.clientY < r.top + r.height / 2 ? el.dataset.iri : next ?? 'end'
+                }
+                if (over?.col !== c.iri || over.before !== before) setOver({ col: c.iri, stage: false, before })
+              }}
               onDragEnter={() => (drag.current.card || drag.current.stage) && setOver({ col: c.iri, stage: !!drag.current.stage })}
               onDrop={(e) => onDrop(e, c)}
             >
@@ -297,7 +315,8 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
                 return (
                   <div
                     key={t.iri}
-                    className={cx('kcard', d.isNew ? 'anim-new' : 'anim-card')}
+                    data-iri={t.iri}
+                    className={cx('kcard', d.isNew ? 'anim-new' : 'anim-card', over?.col === c.iri && over.before === t.iri && 'drop-above')}
                     draggable={edit}
                     onDragStart={(e) => {
                       drag.current = { card: t.iri }
@@ -336,7 +355,7 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
                   </div>
                 </form>
               ) : (
-                <button type="button" className="ghost ghost-add" onClick={() => set({ addingCard: c.iri, cardDraft: '', colMenu: null })}>
+                <button type="button" className={cx('ghost ghost-add', over?.col === c.iri && over.before === 'end' && 'drop-above')} onClick={() => set({ addingCard: c.iri, cardDraft: '', colMenu: null })}>
                   <Icon name="plus" size={15} sw={2.4} />Ajouter une carte
                 </button>
               ))}

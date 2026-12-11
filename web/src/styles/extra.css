@@ -77,3 +77,7 @@ button[disabled] { cursor: default; }
 .proj-menu-wrap { position: relative; }
 .proj-menu { top: 38px; left: 0; right: auto; z-index: 20; }
 .proj-rename { width: 100%; max-width: 640px; border: 0; padding: 0 6px; margin-left: -6px; background: var(--field); color: var(--ink); border-radius: 10px; outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* Card drop position */
+.drop-above { position: relative; }
+.drop-above::before { content: ''; position: absolute; left: 4px; right: 4px; top: -7px; height: 3px; border-radius: 3px; background: var(--accent); pointer-events: none; }

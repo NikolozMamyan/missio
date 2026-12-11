@@ -72,6 +72,7 @@ export interface TaskVM {
   time: string
   prio: boolean
   completedAt: string | null
+  position: number
   subs: ApiSubtask[]
 }
 
@@ -140,8 +141,10 @@ export function useModel(me: Me): Model | null {
     const tk: TaskVM[] = tasks.data.map((t) => ({
       iri: t['@id'], id: t.id, title: t.title, project: t.project ?? null, section: t.section ?? null, stage: t.stage,
       assignee: t.assignee ?? null, due: t.dueDate ?? null, time: t.dueTime ?? '', prio: t.urgent,
-      completedAt: t.completedAt ?? null, subs: subsByTask.get(t['@id']) ?? [],
+      completedAt: t.completedAt ?? null, position: t.position, subs: subsByTask.get(t['@id']) ?? [],
     }))
+      // Same order as the API: position, then newest first.
+      .sort((x, y) => x.position - y.position || y.id - x.id)
 
     const byIri = new Map(people.map((p) => [p.iri, p]))
     const pj: Proj[] = projects.data.map((p) => ({ iri: p['@id'], id: p.id, name: p.name, tag: p.tag, color: p.color, members: p.members, createdBy: p.createdBy ?? null }))

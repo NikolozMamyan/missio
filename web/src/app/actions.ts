@@ -149,6 +149,33 @@ export function useActions(m: Model) {
         flash(msg, undoable ? () => void patchTask(t, { assignee: prev }) : undefined)
       },
 
+      /** Drops `t` in `stage`; `order` lists the column's cards top to bottom, `t` included. */
+      async placeCard(t: TaskVM, stage: Stg, order: Iri[]) {
+        const before = new Map((qc.getQueryData<ApiTask[]>(K.tasks) ?? []).map((x) => [x['@id'], x]))
+        const changes = order.flatMap((iri, position) => {
+          const x = before.get(iri)
+          if (!x) return []
+          const body: Partial<ApiTask> = { position }
+          if (iri === t.iri && x.stage !== stage.iri) body.stage = stage.iri
+          return x.position !== position || body.stage ? [{ iri, body, undo: { position: x.position, stage: x.stage } as Partial<ApiTask> }] : []
+        })
+        if (!changes.length) return
+        const apply = async (list: { iri: Iri; body: Partial<ApiTask> }[]) => {
+          await qc.cancelQueries({ queryKey: K.tasks })
+          setList<ApiTask>(K.tasks, (l) => l.map((x) => ({ ...x, ...list.find((c) => c.iri === x['@id'])?.body })))
+          try {
+            const saved = await Promise.all(list.map((c) => api<ApiTask>(path(c.iri), { method: 'PATCH', body: json(c.body) })))
+            saved.forEach((s) => replace(K.tasks, s))
+            refreshActivity()
+          } catch (e) {
+            fail(e)
+            void qc.invalidateQueries({ queryKey: K.tasks })
+          }
+        }
+        await apply(changes)
+        const undo = () => void apply(changes.map((c) => ({ iri: c.iri, body: c.undo })))
+        flash(t.stage !== stage.iri ? `« ${t.title} » → ${stage.label}` : 'Carte déplacée', undo)
+      },
       async moveCard(t: TaskVM, stage: Stg) {
         if (t.stage === stage.iri) return
         const prev = t.stage
