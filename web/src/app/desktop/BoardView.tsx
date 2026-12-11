@@ -17,20 +17,18 @@ interface Col extends Stg {
   iris: Set<string>
 }
 
-/** Columns outside a project: the team's stages, then other names in project order, "done" last. */
-function mergedCols(m: Model): Col[] {
-  const open = new Map<string, Col>()
-  let done: Col | null = null
+/** Outside a project, every workflow folds into three plain columns. */
+function statusCols(m: Model): Col[] {
+  const mk = (key: string, label: string, color: string, done: boolean, position: number): Col =>
+    ({ iri: 'col:' + key, id: 0, label, color, done, position, project: null, iris: new Set() })
+  const todo = mk('todo', 'À faire', '#9C9AA3', false, 0)
+  const doing = mk('doing', 'En cours', '#4B3FE0', false, 1)
+  const done = mk('done', 'Terminé', '#0E8F7E', true, 2)
   for (const p of [null, ...m.projects.map((x) => x.iri)]) {
-    for (const s of m.stagesOf(p)) {
-      const key = s.done ? '' : norm(s.label)
-      const col = s.done ? done : open.get(key)
-      if (col) col.iris.add(s.iri)
-      else if (s.done) done = { ...s, iris: new Set([s.iri]) }
-      else open.set(key, { ...s, iris: new Set([s.iri]) })
-    }
+    const first = m.firstStageOf(p)
+    for (const s of m.stagesOf(p)) (s.done ? done : s === first ? todo : doing).iris.add(s.iri)
   }
-  return [...open.values(), ...(done ? [done] : [])]
+  return [todo, doing, done]
 }
 
 export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView }) {
@@ -39,10 +37,15 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
   // Stages are edited inside a project only; other views mix several projects.
   const own = !!project
   const stages = m.stagesOf(project)
-  const cols: Col[] = own ? stages.map((s) => ({ ...s, iris: new Set([s.iri]) })) : mergedCols(m)
-  /** The stage of the task's project that a column stands for. */
-  const stageFor = (taskProject: string | null, c: Col) =>
-    m.stagesOf(taskProject).find((s) => c.iris.has(s.iri) || (c.done ? s.done : !s.done && norm(s.label) === norm(c.label)))
+  const cols: Col[] = own ? stages.map((s) => ({ ...s, iris: new Set([s.iri]) })) : statusCols(m)
+  /** The stage of the task's project that a column stands for (keeps the current one if it already fits). */
+  const stageFor = (taskProject: string | null, c: Col, current?: string) => {
+    if (own) return c.iris.has(c.iri) ? m.stage(c.iri) : undefined
+    if (current && c.iris.has(current)) return m.stage(current)
+    if (c.iri === 'col:done') return m.doneStageOf(taskProject)
+    const open = m.stagesOf(taskProject).filter((s) => !s.done)
+    return c.iri === 'col:todo' ? open[0] : open[1]
+  }
   const drag = useRef<{ card?: string; stage?: string }>({})
   const boardRef = useRef<HTMLDivElement>(null)
   const pan = useRef<{ x: number; left: number } | null>(null)
@@ -53,7 +56,11 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
   useEffect(() => {
     const el = boardRef.current
     if (!el) return
-    const update = () => setEdges({ l: el.scrollLeft > 4, r: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 })
+    const update = () => {
+      const l = el.scrollLeft > 4
+      const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+      setEdges((e) => (e.l === l && e.r === r ? e : { l, r }))
+    }
     update()
     el.addEventListener('scroll', update, { passive: true })
     const ro = new ResizeObserver(update)
@@ -63,7 +70,7 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
       el.removeEventListener('scroll', update)
       ro.disconnect()
     }
-  })
+  }, [cols.length])
 
   const scrollCols = (dir: -1 | 1) => boardRef.current?.scrollBy({ left: dir * 572, behavior: 'smooth' })
 
@@ -119,9 +126,9 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
     else if (card) {
       const t = m.tasks.find((x) => x.iri === card)
       if (!t) return
-      const target = stageFor(t.project, c)
+      const target = stageFor(t.project, c, t.stage)
       if (target) void a.moveCard(t, target)
-      else flash(`L’étape « ${c.label} » n’existe pas dans le projet ${m.proj(t.project)?.name ?? ''}`)
+      else flash(`Le projet ${m.proj(t.project)?.name ?? ''} n’a pas d’étape « en cours »`)
     }
   }
 
@@ -171,7 +178,7 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
   return (
     <div className="stack-12">
       <div className="board-head">
-        <h2 className="section-label">{own ? 'Étapes du projet' : 'Tous les projets'} · {cols.length} étapes</h2>
+        <h2 className="section-label">{own ? `Étapes du projet · ${cols.length}` : 'Avancement · tous projets confondus'}</h2>
         <div className="board-tools">
           {edit && own && <span className="t-muted fs-125">Glisse les cartes d’une étape à l’autre, et les étapes par leur poignée ⠿</span>}
           {(edges.l || edges.r) && (
@@ -302,6 +309,7 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
                   >
                     <div className="kcard-top">
                       <span className="kcard-proj"><span className="sq8" style={{ background: d.projColor }} /><span className="ellipsis">{d.projName}</span></span>
+                      {!own && c.iri === 'col:doing' && <span className="pill pill-sm pill-stage">{m.stage(t.stage).label}</span>}
                       {d.prioHigh && <span className="pill pill-warn pill-sm">Urgent</span>}
                     </div>
                     <button type="button" className={cx('kcard-title', d.done && 'is-done')} onClick={() => set({ openId: t.iri })}>{t.title}</button>

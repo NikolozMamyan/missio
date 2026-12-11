@@ -69,3 +69,5 @@ button[disabled] { cursor: default; }
 .board.fade-l.fade-r { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
 .board::-webkit-scrollbar { height: 10px; }
 .board::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }
+.list-group { display: flex; align-items: center; gap: 8px; margin: 10px 4px 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.list-group:first-child { margin-top: 0; }

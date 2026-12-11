@@ -2,7 +2,7 @@ import { Avatar } from '../../components/Avatar'
 import { Icon } from '../../components/Icon'
 import { cx } from '../../lib/text'
 import type { Actions } from '../actions'
-import type { Model } from '../model'
+import type { Model, TaskVM } from '../model'
 import { useUi } from '../ui'
 import type { DesktopView } from './Desktop'
 import { CheckBtn, decorate, DueMeta, ProjMeta } from './task'
@@ -10,13 +10,28 @@ import { CheckBtn, decorate, DueMeta, ProjMeta } from './task'
 export function ListView({ m, a, v }: { m: Model; a: Actions; v: DesktopView }) {
   const { ui, set } = useUi()
   const delay = (i: number) => ({ animationDelay: Math.min(i * 45, 400) + 'ms' })
+  // Outside a project, open tasks are grouped by project ("Sans projet" last).
+  const inProject = !!m.proj(ui.nav)
+  const groups: { key: string; name: string | null; color: string; tasks: TaskVM[] }[] = inProject
+    ? [{ key: 'all', name: null, color: '', tasks: v.openList }]
+    : [...m.projects.map((p) => ({ key: p.iri, name: p.name, color: p.color, tasks: v.openList.filter((t) => t.project === p.iri) })),
+       { key: 'none', name: 'Sans projet', color: 'var(--line-strong)', tasks: v.openList.filter((t) => !m.proj(t.project)) }]
+        .filter((g) => g.tasks.length)
+  let n = 0
 
   return (
     <div className="stack-12">
       <h2 className="section-label">À faire · {v.openList.length}</h2>
       {v.openList.length ? (
         <div className="stack-8">
-          {v.openList.map((t, i) => {
+          {groups.map((g) => [
+            g.name && (
+              <h3 key={g.key + ':h'} className="list-group">
+                <span className="sq9" style={{ background: g.color }} />{g.name}<span className="t-muted">{g.tasks.length}</span>
+              </h3>
+            ),
+            ...g.tasks.map((t) => {
+            const i = n++
             const d = decorate(m, t, ui.justAdded)
             return (
               <div key={t.iri} className={cx('task-row', d.isNew ? 'anim-new' : 'anim-row')} style={delay(i)}>
@@ -36,7 +51,8 @@ export function ListView({ m, a, v }: { m: Model; a: Actions; v: DesktopView }) 
                 <Avatar p={d.pe} size={32} />
               </div>
             )
-          })}
+          }),
+          ])}
         </div>
       ) : (
         <div className="empty anim-rise">
