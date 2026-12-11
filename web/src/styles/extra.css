@@ -54,3 +54,18 @@ button[disabled] { cursor: default; }
 /* Mobile screens added: Équipe, Profil */
 .m-h1-sm { font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 27px; letter-spacing: -.03em; font-weight: 600; }
 .m-app .m-sheet .m-inline-form { margin-top: 6px; }
+
+/* Board horizontal scrolling: arrows, edge fades, grab-to-slide */
+.board-tools { display: flex; align-items: center; gap: 14px; }
+.board-arrow { background: var(--surface); border: 1px solid var(--line); color: var(--ink); }
+.board-arrow:disabled { opacity: .35; cursor: default; }
+.board { cursor: grab; scroll-behavior: auto; }
+.board .kcard, .board .colhead, .board button, .board input, .board form { cursor: auto; }
+.board .kcard { cursor: grab; }
+.board button { cursor: pointer; }
+.board.is-panning, .board.is-panning * { cursor: grabbing !important; user-select: none; }
+.board.fade-r { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.board.fade-l { mask-image: linear-gradient(to right, transparent, #000 48px); }
+.board.fade-l.fade-r { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+.board::-webkit-scrollbar { height: 10px; }
+.board::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }

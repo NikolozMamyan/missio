@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type PointerEvent } from 'react'
 import { Avatar } from '../../components/Avatar'
 import { Grip, Icon } from '../../components/Icon'
 import { todayIso } from '../../lib/dates'
@@ -44,6 +44,49 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
   const stageFor = (taskProject: string | null, c: Col) =>
     m.stagesOf(taskProject).find((s) => c.iris.has(s.iri) || (c.done ? s.done : !s.done && norm(s.label) === norm(c.label)))
   const drag = useRef<{ card?: string; stage?: string }>({})
+  const boardRef = useRef<HTMLDivElement>(null)
+  const pan = useRef<{ x: number; left: number } | null>(null)
+  const [edges, setEdges] = useState({ l: false, r: false })
+  const [panning, setPanning] = useState(false)
+
+  // Which sides still have hidden columns (arrows and fades).
+  useEffect(() => {
+    const el = boardRef.current
+    if (!el) return
+    const update = () => setEdges({ l: el.scrollLeft > 4, r: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 })
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    for (const c of el.children) ro.observe(c)
+    return () => {
+      el.removeEventListener('scroll', update)
+      ro.disconnect()
+    }
+  })
+
+  const scrollCols = (dir: -1 | 1) => boardRef.current?.scrollBy({ left: dir * 572, behavior: 'smooth' })
+
+  // Grab the board's background to slide it sideways (cards and buttons keep their own behaviour).
+  const panStart = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || e.pointerType !== 'mouse' || (e.target as HTMLElement).closest('.kcard, button, input, textarea, select, form, .colhead, .col-menu')) return
+    pan.current = { x: e.clientX, left: e.currentTarget.scrollLeft }
+  }
+  const panMove = (e: PointerEvent<HTMLDivElement>) => {
+    const p = pan.current
+    if (!p) return
+    const dx = e.clientX - p.x
+    if (!panning && Math.abs(dx) < 4) return
+    if (!panning) {
+      setPanning(true)
+      e.currentTarget.setPointerCapture(e.pointerId)
+    }
+    e.currentTarget.scrollLeft = p.left - dx
+  }
+  const panEnd = () => {
+    pan.current = null
+    setPanning(false)
+  }
   const [over, setOver] = useState<{ col: string; stage: boolean } | null>(null)
   const [draggingCol, setDraggingCol] = useState<string | null>(null)
   const edit = m.canEdit
@@ -129,9 +172,24 @@ export function BoardView({ m, a, v }: { m: Model; a: Actions; v: DesktopView })
     <div className="stack-12">
       <div className="board-head">
         <h2 className="section-label">{own ? 'Étapes du projet' : 'Tous les projets'} · {cols.length} étapes</h2>
-        {edit && own && <span className="t-muted fs-125">Glisse les cartes d’une étape à l’autre, et les étapes par leur poignée ⠿</span>}
+        <div className="board-tools">
+          {edit && own && <span className="t-muted fs-125">Glisse les cartes d’une étape à l’autre, et les étapes par leur poignée ⠿</span>}
+          {(edges.l || edges.r) && (
+            <div className="row-8" role="group" aria-label="Faire défiler les étapes">
+              <button type="button" className="icon-btn icon-btn-32 board-arrow" disabled={!edges.l} onClick={() => scrollCols(-1)} aria-label="Étapes précédentes"><Icon name="left" size={16} sw={2.2} /></button>
+              <button type="button" className="icon-btn icon-btn-32 board-arrow" disabled={!edges.r} onClick={() => scrollCols(1)} aria-label="Étapes suivantes"><Icon name="right" size={16} sw={2.2} /></button>
+            </div>
+          )}
+        </div>
       </div>
-      <div className="board hscroll">
+      <div
+        ref={boardRef}
+        className={cx('board hscroll', edges.l && 'fade-l', edges.r && 'fade-r', panning && 'is-panning')}
+        onPointerDown={panStart}
+        onPointerMove={panMove}
+        onPointerUp={panEnd}
+        onPointerCancel={panEnd}
+      >
         {cols.map((c, ci) => {
           const cards = v.filtered.filter((t) => c.iris.has(t.stage))
           const total = m.tasks.filter((t) => c.iris.has(t.stage)).length
