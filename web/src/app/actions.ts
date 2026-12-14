@@ -213,10 +213,23 @@ export function useActions(m: Model) {
           const c = await api<ApiComment>('/comments', { method: 'POST', body: json({ task: t.iri, body }) })
           setList<ApiComment>(K.comments(t.iri), (l) => [...l, c])
           refreshActivity()
+          const said = [...body.matchAll(/(?<![\w@])@([a-z0-9._-]+)/gi)].map((x) => x[1].toLowerCase())
+          const named = [...new Set(said)].filter((h) => m.people.some((p) => p.handle.toLowerCase() === h && !p.isMe))
+          flash(named.length ? `Commentaire envoyé · ${named.map((h) => '@' + h).join(', ')} prévenu${named.length > 1 ? 's' : ''} par e-mail` : 'Commentaire envoyé')
           return true
         } catch (e) {
           fail(e)
           return false
+        }
+      },
+
+      async deleteComment(t: TaskVM, c: ApiComment) {
+        try {
+          await api(`/comments/${c.id}`, { method: 'DELETE' })
+          setList<ApiComment>(K.comments(t.iri), (l) => l.filter((x) => x['@id'] !== c['@id']))
+          flash('Commentaire supprimé')
+        } catch (e) {
+          fail(e)
         }
       },
 

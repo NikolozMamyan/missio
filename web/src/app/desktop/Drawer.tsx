@@ -21,6 +21,8 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
   const [mIdx, setMIdx] = useState(0)
   const [mClosed, setMClosed] = useState(false)
   const titleRef = useRef<HTMLTextAreaElement>(null)
+  const commentRef = useRef<HTMLTextAreaElement>(null)
+  const [confirmDel, setConfirmDel] = useState<string | null>(null)
   // Grow the title field to show long titles in full.
   useLayoutEffect(() => {
     const el = titleRef.current
@@ -28,6 +30,13 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
     el.style.height = 'auto'
     el.style.height = el.scrollHeight + 'px'
   }, [title, ui.openId])
+  // The comment box grows with its text (up to a few lines, then scrolls).
+  useLayoutEffect(() => {
+    const el = commentRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = Math.min(el.scrollHeight, 160) + 'px'
+  }, [comment])
   const comments = useQuery({
     queryKey: K.comments(ui.openId ?? ''),
     queryFn: () => fetchList<ApiComment>('/comments?task=' + encodeURIComponent(ui.openId ?? '')),
@@ -51,18 +60,38 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
     setSubDraft('')
     void a.addSub(t, v)
   }
-  const send = async (e: FormEvent) => {
-    e.preventDefault()
+  const send = async (e?: FormEvent) => {
+    e?.preventDefault()
     const v = comment.trim()
     if (v && (await a.addComment(t, v))) setComment('')
+  }
+  // "@" button: starts a mention where the cursor is and opens the list.
+  const startMention = () => {
+    const el = commentRef.current
+    const at = el?.selectionStart ?? comment.length
+    const before = comment.slice(0, at)
+    const next = before + (before && !/\s$/.test(before) ? ' @' : '@') + comment.slice(at)
+    setComment(next)
+    setMClosed(false)
+    setMIdx(0)
+    requestAnimationFrame(() => {
+      el?.focus()
+      const pos = next.length - (comment.length - at)
+      el?.setSelectionRange(pos, pos)
+    })
   }
   // "@" autocomplete in the comment field (mentioned members get an e-mail).
   const found = mClosed ? null : suggestions(m, comment)
   const sg = found?.sym === '@' ? { ...found, items: found.items.filter(({ p }) => m.canSee(p, t)) } : null
   const idx = sg ? Math.min(mIdx, sg.items.length - 1) : 0
   const pick = (key: string) => (setComment(applySuggestion(comment, '@', key)), setMIdx(0))
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (!sg?.items.length) return
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!sg?.items.length) {
+      // Enter sends, Shift+Enter goes to the next line.
+      // On touch screens Enter goes to the line: the send button is right there.
+      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !matchMedia('(hover: none)').matches) (e.preventDefault(), void send())
+      return
+    }
     const n = sg.items.length
     if (e.key === 'ArrowDown') (e.preventDefault(), setMIdx((idx + 1) % n))
     else if (e.key === 'ArrowUp') (e.preventDefault(), setMIdx((idx - 1 + n) % n))
@@ -200,29 +229,49 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
         </div>
 
         <div className="stack-8">
-          <label htmlFor="comment" className="field-label">Commentaires</label>
+          <label htmlFor="comment" className="field-label">Commentaires{comments.data?.length ? ` · ${comments.data.length}` : ''}</label>
+          {comments.data && !comments.data.length && <span className="t-muted fs-13">Aucun commentaire pour l’instant.</span>}
           {comments.data?.map((c) => {
             const p = m.person(c.author)
+            const mine = c.author === m.me.iri
             return (
               <div key={c['@id']} className="comment anim-chip">
                 <Avatar p={p} size={28} title={p.full} />
                 <div className="comment-body">
-                  <span className="comment-meta"><strong>{p.isMe ? 'Toi' : p.name}</strong> · {ago(c.createdAt)}</span>
+                  <span className="comment-meta">
+                    <span className="grow"><strong>{p.isMe ? 'Toi' : p.name}</strong> · {ago(c.createdAt)}</span>
+                    {mine && (confirmDel === c['@id'] ? (
+                      <span className="row-8">
+                        <button type="button" className="link-btn t-danger" onClick={() => void a.deleteComment(t, c)}>Supprimer</button>
+                        <button type="button" className="link-btn" onClick={() => setConfirmDel(null)}>Annuler</button>
+                      </span>
+                    ) : (
+                      <button type="button" className="icon-btn icon-btn-24 t-muted comment-del" aria-label="Supprimer mon commentaire" onClick={() => setConfirmDel(c['@id'])}>
+                        <Icon name="trash" size={13} />
+                      </button>
+                    ))}
+                  </span>
                   <span className="comment-text"><RichText m={m} text={c.body} /></span>
                 </div>
               </div>
             )
           })}
-          <form className="field comment-form" onSubmit={send}>
-            <input
+          <form className="field comment-form" onSubmit={(e) => void send(e)}>
+            <textarea
+              ref={commentRef}
               id="comment"
-              className="field-input"
+              rows={1}
+              className="field-input comment-input"
               value={comment}
               onChange={(e) => (setComment(e.target.value), setMClosed(false), setMIdx(0))}
               onKeyDown={onKey}
               autoComplete="off"
-              placeholder="Écris un mot… @pseudo pour mentionner (reçoit un e-mail)"
+              placeholder="Écris un commentaire…"
             />
+            <button type="button" className="icon-btn icon-btn-36 t-muted comment-at" onClick={startMention} aria-label="Mentionner quelqu’un" title="Mentionner quelqu’un (il reçoit un e-mail)">@</button>
+            <button type="submit" className="icon-btn icon-btn-36 comment-send" disabled={!comment.trim()} aria-label="Envoyer le commentaire" title="Envoyer (Entrée)">
+              <Icon name="send" size={16} />
+            </button>
             {sg && sg.items.length > 0 && (
               <div className="sugg-pop sugg-pop-up anim-pop" role="listbox" aria-label="Mentionner">
                 <span className="pop-label">Mentionner</span>
@@ -246,6 +295,7 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
               </div>
             )}
           </form>
+          <span className="t-muted fs-12 comment-hint">Entrée pour envoyer · Maj+Entrée pour aller à la ligne · @ pour prévenir quelqu’un par e-mail</span>
         </div>
 
         {edit && (

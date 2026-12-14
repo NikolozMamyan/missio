@@ -16,6 +16,7 @@ import { useUi, type Theme } from '../ui'
 import { PROJECT_PALETTE, tagFor } from '../desktop/NewProjectModal'
 import { EmailNotifSwitch, InstallApp } from '../shared/Prefs'
 import { ProjectMembers } from '../shared/ProjectMembers'
+import { Drawer } from '../desktop/Drawer'
 
 interface Props {
   m: Model
@@ -29,14 +30,15 @@ export function Mobile({ m, a, onLogout }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (ui.showInvite) set({ showInvite: false })
+      if (ui.openId) set({ openId: null })
+      else if (ui.showInvite) set({ showInvite: false })
       else if (ui.membersOf) set({ membersOf: null })
       else if (ui.sheet) set({ sheet: false })
       else if (ui.mPicker) set({ mPicker: false })
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [ui.showInvite, ui.membersOf, ui.sheet, ui.mPicker, set])
+  }, [ui.openId, ui.showInvite, ui.membersOf, ui.sheet, ui.mPicker, set])
 
   let screen: ReactNode
   if (ui.mScreen === 'project') screen = <ProjectScreen m={m} a={a} />
@@ -52,6 +54,7 @@ export function Mobile({ m, a, onLogout }: Props) {
       {ui.mPicker && <PickerSheet m={m} a={a} />}
       {ui.showInvite && <InviteDialog m={m} a={a} variant="sheet" />}
       {ui.membersOf && m.proj(ui.membersOf) && <ProjectMembers m={m} a={a} pr={m.proj(ui.membersOf)!} variant="sheet" />}
+      {ui.openId && <Drawer key={ui.openId} m={m} a={a} />}
       <Toast variant="mobile" />
     </div>
   )
@@ -165,7 +168,7 @@ function TodayScreen({ m, a }: { m: Model; a: Actions }) {
             return (
               <div key={t.iri} className={cx('m-card', t.iri === ui.justAdded ? 'anim-new' : 'anim-row')} style={delay(i, 400)}>
                 <MCheck t={t} done={false} size={28} onClick={() => toggle(t)} disabled={!m.canEdit} />
-                <div className="m-card-body">
+                <div className="m-card-body m-card-open" role="button" tabIndex={0} onClick={() => set({ openId: t.iri })} onKeyDown={(e) => e.key === 'Enter' && set({ openId: t.iri })}>
                   <span className="m-card-title">{t.title}</span>
                   <span className="m-meta">
                     <span className="meta-proj"><span className="sq8" style={{ background: pr ? pr.color : 'var(--check)' }} />{pr ? pr.name : 'Sans projet'}</span>
@@ -190,7 +193,7 @@ function TodayScreen({ m, a }: { m: Model; a: Actions }) {
               return (
                 <div key={t.iri} className={cx('m-card m-card-soft', t.iri === ui.justAdded ? 'anim-new' : 'anim-row')} style={delay(i, 400)}>
                   <MCheck t={t} done={false} size={26} onClick={() => toggle(t)} disabled={!m.canEdit} />
-                  <div className="m-card-body m-gap4">
+                  <div className="m-card-body m-gap4 m-card-open" role="button" tabIndex={0} onClick={() => set({ openId: t.iri })} onKeyDown={(e) => e.key === 'Enter' && set({ openId: t.iri })}>
                     <span className="m-card-title fs-145">{t.title}</span>
                     <span className="t-muted fs-125">{dueLabel(t.due)} · {pr ? pr.name : 'Sans projet'}</span>
                   </div>
@@ -472,7 +475,7 @@ function ProjectDetail({ m, a, pr }: { m: Model; a: Actions; pr: Proj }) {
                   return (
                     <div key={t.iri} className={cx('m-card m-card-p', done && 'm-card-soft', t.iri === ui.justAdded ? 'anim-new' : 'anim-row')} style={delay(i, 300)}>
                       <MCheck t={t} done={done} size={26} onClick={() => void a.toggle(t, 'p')} disabled={!m.canEdit} />
-                      <div className="m-card-body m-gap4">
+                      <div className="m-card-body m-gap4 m-card-open" role="button" tabIndex={0} onClick={() => set({ openId: t.iri })} onKeyDown={(e) => e.key === 'Enter' && set({ openId: t.iri })}>
                         <span className={cx('m-card-title fs-145', done && 'is-done')}>{t.title}</span>
                         <span className="m-meta">
                           <span className={today && !done ? 't-due' : undefined}>{done ? 'Terminée' : dueLabel(t.due) + (t.time ? ' · ' + t.time : '')}</span>

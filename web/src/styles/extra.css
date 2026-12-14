@@ -38,7 +38,13 @@
 .sub-line:hover .sub-del, .sub-del:focus-visible { opacity: 1; }
 .comment { display: flex; gap: 10px; align-items: flex-start; }
 .comment-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 14px; background: var(--field); flex: 1; }
-.comment-meta { font-size: 12px; color: var(--muted); }
+.comment-meta { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.comment-del { opacity: 0; }
+.comment:hover .comment-del, .comment-del:focus-visible { opacity: 1; }
+@media (hover: none) { .comment-del { opacity: .7; } }
+.icon-btn-24 { width: 24px; height: 24px; border-radius: 7px; }
+.link-btn { border: 0; background: none; padding: 0; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.link-btn:hover { text-decoration: underline; }
 .comment-text { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 button[disabled] { cursor: default; }
 .status-pill[disabled], .assign[disabled], .chk[disabled], .m-chk[disabled] { opacity: 1; }
@@ -91,7 +97,14 @@ button[disabled] { cursor: default; }
 /* Mentions in comments */
 .mention { color: var(--accent); font-weight: 600; }
 .mention-me { background: var(--accent-soft); border-radius: 5px; padding: 0 3px; }
-.comment-form { position: relative; }
+.comment-form { position: relative; align-items: flex-end; padding-right: 4px; }
+.comment-input { height: auto; min-height: 44px; padding: 12px 14px; resize: none; line-height: 1.4; font-family: inherit; overflow-y: auto; }
+.comment-at { margin-bottom: 4px; font-weight: 700; font-size: 16px; }
+.comment-send { margin-bottom: 4px; background: var(--accent); color: #fff; }
+.comment-send:hover { background: var(--accent); filter: brightness(1.08); }
+.comment-send[disabled] { background: var(--sunken-2); color: var(--muted); filter: none; }
+.comment-hint { padding-left: 2px; }
+@media (hover: none) { .comment-hint { display: none; } }
 .sugg-pop-up { top: auto; bottom: calc(100% + 6px); left: 0; width: 100%; z-index: 5; }
 
 /* Preferences (account menu, mobile profile) */
@@ -101,3 +114,6 @@ button[disabled] { cursor: default; }
 
 /* Project members */
 .members-open { padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 999px; }
+
+/* Mobile: a tap on a task opens its detail (comments included) */
+.m-card-open { cursor: pointer; }

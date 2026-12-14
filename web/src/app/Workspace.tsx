@@ -55,8 +55,8 @@ function useTaskLink(m: Model, mobile: boolean) {
     const t = m.tasks.find((x) => String(x.id) === id)
     if (!t) return flash('Cette tâche n’existe plus ou ne t’est pas accessible.')
     if (!mobile) set({ openId: t.iri })
-    else if (t.project) set({ mScreen: 'project', mProject: t.project, mTab: 'tasks' })
-    else set({ mScreen: 'today' })
+    else if (t.project) set({ mScreen: 'project', mProject: t.project, mTab: 'tasks', openId: t.iri })
+    else set({ mScreen: 'today', openId: t.iri })
   }, [id, m.tasks, mobile, set, flash, setParams])
 }
 
