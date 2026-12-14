@@ -17,6 +17,7 @@ import { ListView } from './ListView'
 import { NewProjectModal } from './NewProjectModal'
 import { Summary } from './Summary'
 import { EmailNotifSwitch, InstallApp } from '../shared/Prefs'
+import { ProjectMembers } from '../shared/ProjectMembers'
 
 export interface DesktopView {
   filtered: TaskVM[]
@@ -113,6 +114,7 @@ export function Desktop({ m, a, onLogout }: Props) {
       }
       if (e.key !== 'Escape' || e.defaultPrevented) return
       if (ui.showInvite) set({ showInvite: false })
+      else if (ui.membersOf) set({ membersOf: null })
       else if (ui.showTeam) set({ showTeam: false })
       else if (ui.showNew) set({ showNew: false })
       else if (ui.openId) set({ openId: null })
@@ -120,7 +122,7 @@ export function Desktop({ m, a, onLogout }: Props) {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [ui.showInvite, ui.showTeam, ui.showNew, ui.openId, ui.colMenu, set])
+  }, [ui.showInvite, ui.membersOf, ui.showTeam, ui.showNew, ui.openId, ui.colMenu, set])
 
   return (
     <>
@@ -191,9 +193,12 @@ export function Desktop({ m, a, onLogout }: Props) {
                 <p className="sub">{sub}</p>
                 {navProject && !q && (
                   <div className="hdr-members">
-                    <div className="av-stack av-stack-9">
+                    <button type="button" className="av-stack av-stack-9 members-open" onClick={() => set({ membersOf: navProject.iri })} aria-label="Voir les membres du projet" title="Membres du projet">
                       {navProject.members.map((iri) => <Avatar key={iri} p={m.person(iri)} size={30} />)}
-                    </div>
+                    </button>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => set({ membersOf: navProject.iri })}>
+                      <Icon name="team" size={14} />Membres
+                    </button>
                     {m.canEdit && (
                       <button type="button" className="btn btn-outline btn-sm" onClick={() => set({ showInvite: true, inviteProjects: [navProject.iri] })}>
                         <Icon name="plus" size={14} sw={2.4} />Inviter
@@ -233,6 +238,7 @@ export function Desktop({ m, a, onLogout }: Props) {
       {ui.showNew && <NewProjectModal m={m} a={a} />}
       {ui.showTeam && <TeamPanel m={m} a={a} variant="modal" />}
       {ui.showInvite && <InviteDialog m={m} a={a} variant="modal" />}
+      {ui.membersOf && m.proj(ui.membersOf) && <ProjectMembers m={m} a={a} pr={m.proj(ui.membersOf)!} variant="modal" />}
       <Toast variant="desktop" />
     </>
   )

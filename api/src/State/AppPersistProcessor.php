@@ -13,6 +13,7 @@ use App\Entity\Stage;
 use App\Entity\Task;
 use App\Entity\TeamOwnedInterface;
 use App\Entity\User;
+use App\Service\Access;
 use App\Service\Notifier;
 use App\Service\Stages;
 use Doctrine\ORM\EntityManagerInterface;
@@ -78,6 +79,14 @@ final class AppPersistProcessor implements ProcessorInterface
             $task->setStage($stage);
         }
 
+        // Whoever gets a task of a project joins it, so they can see the task.
+        $assignee = $task->getAssignee();
+        if ($project && $assignee && !Access::seesProject($assignee, $project)) {
+            $project->addMember($assignee);
+            $this->log($project, $user, 'member.added', 'a ajouté ' . $assignee->getFullName() . ' (@' . $assignee->getHandle() . ') au projet');
+            $this->notifier->addedToProject($project, $assignee, $user);
+        }
+
         if ($isNew) {
             $task->setCreatedBy($user);
             if ($project) {
@@ -93,9 +102,20 @@ final class AppPersistProcessor implements ProcessorInterface
             $this->notifier->assigned($task, $user);
         }
 
-        if ($project && $previous instanceof Task && !$previous->isDone() && $task->isDone()) {
-            $this->log($project, $user, 'task.completed', 'a terminé « ' . $task->getTitle() . ' »');
+        if (!$previous instanceof Task || $previous->getStage()?->getId() === $task->getStage()?->getId()) {
+            return;
         }
+        // Same stage label after a project change is not a move.
+        if ($previous->getProject()?->getId() !== $project?->getId() && $previous->isDone() === $task->isDone()
+            && mb_strtolower((string) $previous->getStage()?->getLabel()) === mb_strtolower((string) $task->getStage()?->getLabel())) {
+            return;
+        }
+        if ($project) {
+            $task->isDone()
+                ? $this->log($project, $user, 'task.completed', 'a terminé « ' . $task->getTitle() . ' »')
+                : $this->log($project, $user, 'task.moved', 'a passé « ' . $task->getTitle() . ' » à « ' . $task->getStage()?->getLabel() . ' »');
+        }
+        $this->notifier->moved($task, $user);
     }
 
     private function newProject(Project $project, User $user): void

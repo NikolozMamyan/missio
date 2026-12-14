@@ -4,6 +4,7 @@ namespace App\Command;
 
 use App\Entity\Task;
 use App\Entity\User;
+use App\Service\Access;
 use App\Service\Notifier;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -45,7 +46,7 @@ final class DigestCommand extends Command
         $byUser = [];
         foreach ($tasks as $task) {
             $user = $task->getAssignee();
-            if ($user->isGuest() && !$task->getProject()?->getMembers()->contains($user)) {
+            if (!Access::seesTask($user, $task)) {
                 continue;
             }
             $byUser[$user->getId()]['user'] = $user;

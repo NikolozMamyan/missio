@@ -15,6 +15,7 @@ import { Toast } from '../shared/Toast'
 import { useUi, type Theme } from '../ui'
 import { PROJECT_PALETTE, tagFor } from '../desktop/NewProjectModal'
 import { EmailNotifSwitch, InstallApp } from '../shared/Prefs'
+import { ProjectMembers } from '../shared/ProjectMembers'
 
 interface Props {
   m: Model
@@ -29,12 +30,13 @@ export function Mobile({ m, a, onLogout }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       if (ui.showInvite) set({ showInvite: false })
+      else if (ui.membersOf) set({ membersOf: null })
       else if (ui.sheet) set({ sheet: false })
       else if (ui.mPicker) set({ mPicker: false })
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [ui.showInvite, ui.sheet, ui.mPicker, set])
+  }, [ui.showInvite, ui.membersOf, ui.sheet, ui.mPicker, set])
 
   let screen: ReactNode
   if (ui.mScreen === 'project') screen = <ProjectScreen m={m} a={a} />
@@ -49,6 +51,7 @@ export function Mobile({ m, a, onLogout }: Props) {
       {ui.sheet && <NewTaskSheet m={m} a={a} />}
       {ui.mPicker && <PickerSheet m={m} a={a} />}
       {ui.showInvite && <InviteDialog m={m} a={a} variant="sheet" />}
+      {ui.membersOf && m.proj(ui.membersOf) && <ProjectMembers m={m} a={a} pr={m.proj(ui.membersOf)!} variant="sheet" />}
       <Toast variant="mobile" />
     </div>
   )
@@ -417,9 +420,9 @@ function ProjectDetail({ m, a, pr }: { m: Model; a: Actions; pr: Proj }) {
           </div>
         </div>
         <div className="m-members-row">
-          <div className="av-stack av-stack-10 m-members">
+          <button type="button" className="av-stack av-stack-10 m-members members-open" onClick={() => set({ membersOf: pr.iri })} aria-label="Voir les membres du projet">
             {members.map((p) => <Avatar key={p.iri} p={p} size={36} />)}
-          </div>
+          </button>
           {m.canEdit && (
             <button type="button" className="btn btn-inv btn-44 m-invite-btn" onClick={() => set({ showInvite: true, inviteProjects: [pr.iri] })}>
               <Icon name="mail" size={17} />Inviter

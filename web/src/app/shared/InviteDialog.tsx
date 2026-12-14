@@ -62,7 +62,9 @@ export function InviteDialog({ m, a, variant }: { m: Model; a: Actions; variant:
         bad.push(raw)
         err = `« ${raw} » ne ressemble pas à une adresse e-mail.`
       } else if (inv.some((x) => x.email === email) || m.people.some((p) => p.email === email)) {
-        err = `${email} est déjà dans l’équipe ou dans la liste.`
+        err = m.people.some((p) => p.email === email)
+          ? `${email} est déjà dans l’équipe : ajoute-le depuis « Membres » du projet.`
+          : `${email} est déjà dans la liste.`
       } else inv.push(derive(email, inv))
     }
     return { inv, bad, err }

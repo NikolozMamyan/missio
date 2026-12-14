@@ -72,6 +72,7 @@ export interface TaskVM {
   time: string
   prio: boolean
   completedAt: string | null
+  createdBy: Iri | null
   position: number
   subs: ApiSubtask[]
 }
@@ -92,6 +93,8 @@ export interface Model {
   firstStageOf: (project: Iri | null) => Stg | undefined
   doneStageOf: (project: Iri | null) => Stg | undefined
   isOpen: (t: TaskVM) => boolean
+  /** Same rules as the API: admins see everything, others the projects they belong to and their own tasks without a project. */
+  canSee: (p: Person, t: TaskVM) => boolean
   /** Rename / delete: team admins and the project's creator. */
   canManage: (p: Proj) => boolean
 }
@@ -141,7 +144,7 @@ export function useModel(me: Me): Model | null {
     const tk: TaskVM[] = tasks.data.map((t) => ({
       iri: t['@id'], id: t.id, title: t.title, project: t.project ?? null, section: t.section ?? null, stage: t.stage,
       assignee: t.assignee ?? null, due: t.dueDate ?? null, time: t.dueTime ?? '', prio: t.urgent,
-      completedAt: t.completedAt ?? null, position: t.position, subs: subsByTask.get(t['@id']) ?? [],
+      completedAt: t.completedAt ?? null, createdBy: t.createdBy ?? null, position: t.position, subs: subsByTask.get(t['@id']) ?? [],
     }))
       // Same order as the API: position, then newest first.
       .sort((x, y) => x.position - y.position || y.id - x.id)
@@ -172,6 +175,12 @@ export function useModel(me: Me): Model | null {
       firstStageOf: (p) => stagesOf(p).find((s) => !s.done),
       doneStageOf: (p) => stagesOf(p).find((s) => s.done),
       isOpen: (t) => !doneIris.has(t.stage),
+      canSee: (p, t) => {
+        if (p.role === 'admin') return true
+        const pr = t.project ? pjByIri.get(t.project) : undefined
+        if (t.project) return !!pr?.members.includes(p.iri)
+        return p.role !== 'guest' && (t.assignee === p.iri || t.createdBy === p.iri)
+      },
       canManage: (p) => me.role === 'admin' || (me.role !== 'guest' && p.createdBy === me['@id']),
     }
   }, [me, users.data, stages.data, projects.data, sections.data, tasks.data, subtasks.data])

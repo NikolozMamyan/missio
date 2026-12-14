@@ -18,6 +18,7 @@ export interface UiState {
   showInvite: boolean
   inviteProjects: Iri[]
   showTeam: boolean
+  membersOf: Iri | null
   colMenu: Iri | null
   confirmDel: Iri | null
   renaming: Iri | null
@@ -68,7 +69,7 @@ const savedTheme = (): Theme => {
 const initial = (): UiState => ({
   theme: savedTheme(),
   nav: 'today', view: savedView(), query: '', draft: '', mIdx: 0, mClosed: false,
-  openId: null, showNew: false, showInvite: false, inviteProjects: [], showTeam: false,
+  openId: null, showNew: false, showInvite: false, inviteProjects: [], showTeam: false, membersOf: null,
   colMenu: null, confirmDel: null, renaming: null, renameDraft: '', addingCard: null, cardDraft: '',
   addingStage: false, stageDraft: '', stageColor: '#E07B2E', dismissed: false, justAdded: null,
   mScreen: 'today', mFilter: 'all', mShowDone: false, sheet: false, mDraft: '',

@@ -22,6 +22,8 @@ final class Notifier
 {
     /** @var array<string, array{to: User, subject: string, context: array}> */
     private array $queue = [];
+    /** @var list<\Closure> */
+    private array $later = [];
 
     public function __construct(
         private readonly MailerInterface $mailer,
@@ -78,6 +80,50 @@ final class Notifier
         }
     }
 
+    /** Stage change by someone else: the assignee and the creator hear about it. */
+    public function moved(Task $task, User $by): void
+    {
+        $stage = $task->getStage();
+        if (!$stage) {
+            return;
+        }
+        $done = $stage->isDone();
+        $where = $task->getProject() ? ' · projet ' . $task->getProject()->getName() : '';
+        $recipients = [$task->getAssignee()];
+        if ($task->getCreatedBy() !== $task->getAssignee()) {
+            $recipients[] = $task->getCreatedBy();
+        }
+        foreach ($recipients as $to) {
+            if ($to === null || $to === $by) {
+                continue;
+            }
+            $yours = $to === $task->getAssignee() ? 'ta tâche' : 'la tâche que tu as créée';
+            $this->queue($to, $done
+                ? $by->getFullName() . ' a terminé « ' . $task->getTitle() . ' »'
+                : $by->getFullName() . ' a déplacé « ' . $task->getTitle() . ' » vers « ' . $stage->getLabel() . ' »', [
+                'heading' => $done ? 'Tâche terminée' : 'Changement d’étape',
+                'intro' => $by->getFullName() . ($done ? ' a terminé ' : ' a passé ') . $yours . ' « ' . $task->getTitle() . ' »'
+                    . ($done ? '' : ' à l’étape « ' . $stage->getLabel() . ' »') . $where . '.',
+                'quote' => null,
+            ], $task, $by);
+        }
+    }
+
+    /** Added to a project (by its members or an admin). */
+    public function addedToProject(\App\Entity\Project $project, User $user, User $by): void
+    {
+        if ($user === $by || !$user->wantsEmails()) {
+            return;
+        }
+        $this->later[] = fn () => $this->send($user, $by->getFullName() . ' t’a ajouté·e au projet « ' . $project->getName() . ' »', [
+            'heading' => 'Nouveau projet partagé avec toi',
+            'intro' => $by->getFullName() . ' t’a ajouté·e au projet « ' . $project->getName() . ' ». Tu vois maintenant ses tâches et tu peux y participer.',
+            'quote' => null,
+            'url' => $this->frontUrl(),
+            'button' => 'Ouvrir Missio',
+        ], $by);
+    }
+
     public function assigned(Task $task, User $by): void
     {
         $to = $task->getAssignee();
@@ -127,8 +173,8 @@ final class Notifier
         if (!$to->wantsEmails() || $to->getTeam() !== $from->getTeam()) {
             return;
         }
-        // Guests only see tasks of their projects: never mail them anything else.
-        if ($to->isGuest() && !$task->getProject()?->getMembers()->contains($to)) {
+        // Never mail anything about a task the recipient cannot open.
+        if (!Access::seesTask($to, $task)) {
             return;
         }
         // Keyed by recipient + subject: the same event never sends twice.
@@ -139,9 +185,13 @@ final class Notifier
     public function onTerminate(TerminateEvent $event): void
     {
         $queue = $this->queue;
-        $this->queue = [];
-        if (!$queue || !$event->getResponse()->isSuccessful()) {
+        $later = $this->later;
+        $this->queue = $this->later = [];
+        if (!$event->getResponse()->isSuccessful()) {
             return;
+        }
+        foreach ($later as $send) {
+            $send();
         }
         foreach ($queue as $item) {
             /** @var Task $task */

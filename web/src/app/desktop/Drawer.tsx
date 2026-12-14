@@ -58,11 +58,11 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
   }
   // "@" autocomplete in the comment field (mentioned members get an e-mail).
   const found = mClosed ? null : suggestions(m, comment)
-  const sg = found?.sym === '@' ? found : null
+  const sg = found?.sym === '@' ? { ...found, items: found.items.filter(({ p }) => m.canSee(p, t)) } : null
   const idx = sg ? Math.min(mIdx, sg.items.length - 1) : 0
   const pick = (key: string) => (setComment(applySuggestion(comment, '@', key)), setMIdx(0))
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (!sg) return
+    if (!sg?.items.length) return
     const n = sg.items.length
     if (e.key === 'ArrowDown') (e.preventDefault(), setMIdx((idx + 1) % n))
     else if (e.key === 'ArrowUp') (e.preventDefault(), setMIdx((idx - 1 + n) % n))
@@ -223,7 +223,7 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
               autoComplete="off"
               placeholder="Écris un mot… @pseudo pour mentionner (reçoit un e-mail)"
             />
-            {sg && (
+            {sg && sg.items.length > 0 && (
               <div className="sugg-pop sugg-pop-up anim-pop" role="listbox" aria-label="Mentionner">
                 <span className="pop-label">Mentionner</span>
                 {sg.items.map(({ p }, i) => (

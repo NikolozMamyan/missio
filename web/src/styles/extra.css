@@ -98,3 +98,6 @@ button[disabled] { cursor: default; }
 .toggle-compact { width: 100%; min-height: 0; padding: 10px; gap: 12px; border-radius: 10px; }
 .m-toggle-row:disabled { opacity: .7; }
 .install-hint { display: block; padding: 4px 10px; line-height: 1.45; }
+
+/* Project members */
+.members-open { padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 999px; }

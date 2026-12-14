@@ -2,7 +2,7 @@ import { useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { api, ApiError } from '../api/client'
 import type { ApiComment, ApiProject, ApiSection, ApiStage, ApiSubtask, ApiTask, InvitedMember, Iri, Role } from '../api/types'
-import { K, type Model, type Person, type Stg, type TaskVM } from './model'
+import { K, type Model, type Person, type Proj, type Stg, type TaskVM } from './model'
 import { useUi } from './ui'
 
 type WithId = { '@id': Iri }
@@ -62,9 +62,16 @@ export function useActions(m: Model) {
       }
     }
 
+    /** The server adds the assignee of a project task to the project: refresh its members. */
+    const syncMembers = (t: ApiTask) => {
+      const pr = m.proj(t.project)
+      if (pr && t.assignee && !pr.members.includes(t.assignee)) void qc.invalidateQueries({ queryKey: K.projects })
+    }
+
     const patchTask = (t: TaskVM | Iri, body: Partial<ApiTask>) =>
       patch<ApiTask>(K.tasks, typeof t === 'string' ? t : t.iri, body).then((r) => {
         refreshActivity()
+        syncMembers(r)
         return r
       })
 
@@ -87,6 +94,7 @@ export function useActions(m: Model) {
         setList<ApiTask>(K.tasks, (l) => [t, ...l.filter((x) => x['@id'] !== t['@id'])])
         set({ justAdded: t['@id'] })
         refreshActivity()
+        syncMembers(t)
         return t
       } catch (e) {
         fail(e)
@@ -236,6 +244,31 @@ export function useActions(m: Model) {
           flash(`Projet « ${name} » supprimé · ses tâches sont maintenant sans projet`)
         } catch (e) {
           fail(e)
+        }
+      },
+      async addToProject(p: Proj, who: Person) {
+        try {
+          await api(`/projects/${p.id}/members/${who.id}`, { method: 'PUT' })
+          await qc.invalidateQueries({ queryKey: K.projects })
+          refreshActivity()
+          flash(`${who.full} a rejoint « ${p.name} »`)
+          return true
+        } catch (e) {
+          fail(e)
+          return false
+        }
+      },
+      async removeFromProject(p: Proj, who: Person) {
+        try {
+          await api(`/projects/${p.id}/members/${who.id}`, { method: 'DELETE' })
+          if (who.isMe && m.me.role !== 'admin') set({ nav: 'today', query: '', openId: null, mScreen: 'today', mProject: null })
+          await Promise.all([K.projects, K.tasks, K.stages, K.sections, K.subtasks].map((queryKey) => qc.invalidateQueries({ queryKey })))
+          refreshActivity()
+          flash(who.isMe ? `Tu as quitté « ${p.name} »` : `${who.full} a été retiré·e de « ${p.name} »`)
+          return true
+        } catch (e) {
+          fail(e)
+          return false
         }
       },
       async createSection(project: Iri, name: string) {
