@@ -17,6 +17,7 @@ final class MeView
             'fullName' => $user->getFullName(),
             'initials' => $user->getInitials(),
             'role' => $user->getRole()->value,
+            'emailNotifications' => $user->hasEmailNotifications(),
             'team' => ['@id' => '/api/teams/' . $user->getTeam()?->getId(), 'name' => $user->getTeam()?->getName()],
         ];
     }

@@ -87,3 +87,14 @@ button[disabled] { cursor: default; }
   .shell { flex-wrap: nowrap; }
   .side { flex: 0 0 248px; position: sticky; top: 0; align-self: flex-start; height: 100vh; overflow-y: auto; scrollbar-width: thin; }
 }
+
+/* Mentions in comments */
+.mention { color: var(--accent); font-weight: 600; }
+.mention-me { background: var(--accent-soft); border-radius: 5px; padding: 0 3px; }
+.comment-form { position: relative; }
+.sugg-pop-up { top: auto; bottom: calc(100% + 6px); left: 0; width: 100%; z-index: 5; }
+
+/* Preferences (account menu, mobile profile) */
+.toggle-compact { width: 100%; min-height: 0; padding: 10px; gap: 12px; border-radius: 10px; }
+.m-toggle-row:disabled { opacity: .7; }
+.install-hint { display: block; padding: 4px 10px; line-height: 1.45; }

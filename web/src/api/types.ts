@@ -14,6 +14,7 @@ export interface Me {
   fullName: string
   initials: string
   role: Role
+  emailNotifications: boolean
   team: { '@id': Iri; name: string }
 }
 

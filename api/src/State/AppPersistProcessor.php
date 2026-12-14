@@ -13,6 +13,7 @@ use App\Entity\Stage;
 use App\Entity\Task;
 use App\Entity\TeamOwnedInterface;
 use App\Entity\User;
+use App\Service\Notifier;
 use App\Service\Stages;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -31,6 +32,7 @@ final class AppPersistProcessor implements ProcessorInterface
         private readonly Security $security,
         private readonly EntityManagerInterface $em,
         private readonly Stages $stages,
+        private readonly Notifier $notifier,
     ) {
     }
 
@@ -83,7 +85,12 @@ final class AppPersistProcessor implements ProcessorInterface
                 $for = $assignee && $assignee !== $user ? ' pour @' . $assignee->getHandle() : '';
                 $this->log($project, $user, 'task.created', 'a ajouté « ' . $task->getTitle() . ' »' . $for);
             }
+            $this->notifier->assigned($task, $user);
             return;
+        }
+
+        if ($previous instanceof Task && $task->getAssignee() !== null && $previous->getAssignee()?->getId() !== $task->getAssignee()->getId()) {
+            $this->notifier->assigned($task, $user);
         }
 
         if ($project && $previous instanceof Task && !$previous->isDone() && $task->isDone()) {
@@ -105,6 +112,9 @@ final class AppPersistProcessor implements ProcessorInterface
         $task = $comment->getTask();
         if ($task?->getProject()) {
             $this->log($task->getProject(), $user, 'comment.created', 'a commenté « ' . $task->getTitle() . ' »', $comment->getBody());
+        }
+        if (Notifier::mentions($comment->getBody()) || $task?->getAssignee()) {
+            $this->notifier->commented($comment, $user, $this->em->getRepository(User::class)->findBy(['team' => $user->getTeam()]));
         }
     }
 

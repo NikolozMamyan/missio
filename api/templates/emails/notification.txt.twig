@@ -1,0 +1,19 @@
+{{ heading }}
+
+{{ intro }}
+{% if quote %}
+
+« {{ quote }} »
+{% endif %}
+{% if items is defined %}
+
+{% for item in items %}
+- {{ item.title }} ({{ item.meta }})
+  {{ item.url }}
+{% endfor %}
+{% endif %}
+
+{{ button }} : {{ url }}
+
+--
+Notifications activées sur ton compte Missio. Pour les couper : ton profil dans l’application ({{ settingsUrl }}).

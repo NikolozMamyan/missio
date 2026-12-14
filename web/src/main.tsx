@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { ApiError } from './api/client'
 import App from './App.tsx'
+import { initPwa } from './lib/pwa'
 import './styles/app.css'
 import './styles/extra.css'
 
@@ -17,6 +18,8 @@ const queryClient: QueryClient = new QueryClient({
   mutationCache: new MutationCache({ onError }),
   defaultOptions: { queries: { staleTime: 10_000, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2 } },
 })
+
+initPwa()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

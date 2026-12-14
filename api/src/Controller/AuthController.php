@@ -57,6 +57,23 @@ final class AuthController extends AbstractController
             : new JsonResponse(['detail' => 'Non connecté.'], 401);
     }
 
+    /** Own preferences (only the e-mail notifications switch for now). */
+    #[Route('/me', name: 'api_auth_me_update', methods: ['PATCH'])]
+    public function updateMe(Request $request): JsonResponse
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            return new JsonResponse(['detail' => 'Non connecté.'], 401);
+        }
+        $in = $this->input($request);
+        if (array_key_exists('emailNotifications', $in)) {
+            $user->setEmailNotifications((bool) $in['emailNotifications']);
+        }
+        $this->em->flush();
+
+        return new JsonResponse(MeView::of($user));
+    }
+
     #[Route('/register', name: 'api_auth_register', methods: ['POST'])]
     public function register(Request $request, TeamFactory $factory): JsonResponse
     {

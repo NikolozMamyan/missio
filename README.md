@@ -49,3 +49,12 @@ Sans démo : « Créer un espace » sur l'écran de connexion crée une équipe 
   dans `api/.env.local` pour l'envoi réel.
 - **Activité** : écrite par le serveur (création, fin de tâche, commentaire, invitation…), `src/State/AppPersistProcessor.php`.
 - **Synchronisation** : le front rafraîchit les données toutes les 20 s et au retour sur l'onglet.
+- **Notifications e-mail** (`src/Service/Notifier.php`) : une `@mention` dans un commentaire, une tâche confiée
+  (création ou changement d'assignation) et un commentaire sur une tâche qui t'est attribuée envoient un e-mail,
+  après la réponse HTTP. Chacun peut les couper depuis son profil. Rien ne part avec `MAILER_DSN=null://null`.
+- **Récap du matin** : `php bin/console app:digest` envoie à chacun ses tâches en retard ou du jour
+  (`--dry-run` pour voir les destinataires). Sur o2switch, cPanel → Tâches Cron, chaque jour à 7 h :
+  `cd ~/missio.optiwebsolutions.fr && APP_ENV=prod php bin/console app:digest -q`.
+- **PWA** : installable (manifest, icônes dans `web/public/icons/`, service worker `web/public/sw.js`, actif seulement
+  en build de production). Le bouton « Installer l'application » apparaît dans le menu du compte / le profil.
+  Les liens des e-mails (`/?tache=42`) ouvrent directement la tâche.

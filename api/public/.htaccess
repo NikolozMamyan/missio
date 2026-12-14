@@ -3,6 +3,7 @@
 #  - /api/… goes to Symfony (index.php)
 #  - every other path is a React route → index.html
 DirectoryIndex index.html
+AddType application/manifest+json .webmanifest
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
@@ -24,7 +25,7 @@ DirectoryIndex index.html
 </IfModule>
 
 <IfModule mod_headers.c>
-    <FilesMatch "^index\.html$">
+    <FilesMatch "^(index\.html|sw\.js|manifest\.webmanifest)$">
         Header set Cache-Control "no-cache"
     </FilesMatch>
     <If "%{REQUEST_URI} =~ m#^/assets/#">

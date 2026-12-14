@@ -82,6 +82,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TeamOwn
     #[Groups(['user:read', 'me:read'])]
     private string $avatarFg = '#35207A';
 
+    /** Mentions, new assignments and the daily digest by e-mail. */
+    #[ORM\Column(options: ['default' => true])]
+    #[Groups(['me:read'])]
+    private bool $emailNotifications = true;
+
     #[ORM\Column]
     #[Groups(['user:read'])]
     private \DateTimeImmutable $createdAt;
@@ -132,6 +137,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TeamOwn
         [$this->avatarBg, $this->avatarFg] = self::AVATARS[$index % count(self::AVATARS)];
         return $this;
     }
+
+    public function wantsEmails(): bool { return $this->emailNotifications && !$this->isPending(); }
+    public function hasEmailNotifications(): bool { return $this->emailNotifications; }
+    public function setEmailNotifications(bool $on): static { $this->emailNotifications = $on; return $this; }
 
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
 

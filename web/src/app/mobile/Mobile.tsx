@@ -14,6 +14,7 @@ import { TeamPanel } from '../shared/TeamPanel'
 import { Toast } from '../shared/Toast'
 import { useUi, type Theme } from '../ui'
 import { PROJECT_PALETTE, tagFor } from '../desktop/NewProjectModal'
+import { EmailNotifSwitch, InstallApp } from '../shared/Prefs'
 
 interface Props {
   m: Model
@@ -601,6 +602,11 @@ function ProfileScreen({ m, onLogout }: { m: Model; onLogout: () => void }) {
           ))}
         </div>
       </div>
+      <div className="stack-10">
+        <span className="label-13">Notifications</span>
+        <EmailNotifSwitch />
+      </div>
+      <InstallApp className="btn btn-outline m-submit" />
       <button type="button" className="btn btn-outline m-submit t-danger" onClick={onLogout}>
         <Icon name="logout" size={18} />Se déconnecter
       </button>

@@ -16,6 +16,7 @@ import { Drawer } from './Drawer'
 import { ListView } from './ListView'
 import { NewProjectModal } from './NewProjectModal'
 import { Summary } from './Summary'
+import { EmailNotifSwitch, InstallApp } from '../shared/Prefs'
 
 export interface DesktopView {
   filtered: TaskVM[]
@@ -353,9 +354,12 @@ function MeMenu({ m, onLogout }: { m: Model; onLogout: () => void }) {
             <span className="confirm-sub">@{m.me.handle} · {m.me.email}</span>
           </div>
           <span className="menu-sep" aria-hidden="true" />
+          <EmailNotifSwitch compact />
+          <span className="menu-sep" aria-hidden="true" />
           <button type="button" className="menu-item menu-item-sm" onClick={() => (setOpen(false), set({ showTeam: true }))}>
             <Icon name="team" size={15} />Mon équipe
           </button>
+          <InstallApp className="menu-item menu-item-sm" onDone={() => setOpen(false)} />
           <button type="button" className="menu-item menu-item-sm t-danger" onClick={onLogout}>
             <Icon name="logout" size={15} />Se déconnecter
           </button>

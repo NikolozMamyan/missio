@@ -1,13 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Me } from '../api/types'
 import { useActions } from './actions'
 import { Desktop } from './desktop/Desktop'
 import { Mobile } from './mobile/Mobile'
 import { useModel, type Model } from './model'
-import { UiProvider } from './ui'
+import { UiProvider, useUi } from './ui'
 
 const MOBILE = '(max-width: 720px)'
 
@@ -32,6 +32,7 @@ function Loaded({ m }: { m: Model }) {
   const mobile = useMobile()
   const qc = useQueryClient()
   const navigate = useNavigate()
+  useTaskLink(m, mobile)
 
   const logout = async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined)
@@ -41,6 +42,22 @@ function Loaded({ m }: { m: Model }) {
   }
 
   return mobile ? <Mobile m={m} a={a} onLogout={() => void logout()} /> : <Desktop m={m} a={a} onLogout={() => void logout()} />
+}
+
+/** "/?tache=42" (links in notification e-mails) opens that task, then cleans the URL. */
+function useTaskLink(m: Model, mobile: boolean) {
+  const [params, setParams] = useSearchParams()
+  const { set, flash } = useUi()
+  const id = params.get('tache')
+  useEffect(() => {
+    if (!id) return
+    setParams((p) => (p.delete('tache'), p), { replace: true })
+    const t = m.tasks.find((x) => String(x.id) === id)
+    if (!t) return flash('Cette tâche n’existe plus ou ne t’est pas accessible.')
+    if (!mobile) set({ openId: t.iri })
+    else if (t.project) set({ mScreen: 'project', mProject: t.project, mTab: 'tasks' })
+    else set({ mScreen: 'today' })
+  }, [id, m.tasks, mobile, set, flash, setParams])
 }
 
 export function Splash() {

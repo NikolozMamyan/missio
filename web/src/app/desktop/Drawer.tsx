@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { ApiComment } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
 import { Icon, Tick } from '../../components/Icon'
@@ -7,6 +7,8 @@ import { ago } from '../../lib/dates'
 import { cx } from '../../lib/text'
 import type { Actions } from '../actions'
 import { fetchList, K, type Model } from '../model'
+import { applySuggestion, suggestions } from '../parse'
+import { RichText } from '../shared/RichText'
 import { useUi } from '../ui'
 import { decorate } from './task'
 
@@ -16,6 +18,8 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
   const [title, setTitle] = useState(t?.title ?? '')
   const [subDraft, setSubDraft] = useState('')
   const [comment, setComment] = useState('')
+  const [mIdx, setMIdx] = useState(0)
+  const [mClosed, setMClosed] = useState(false)
   const titleRef = useRef<HTMLTextAreaElement>(null)
   // Grow the title field to show long titles in full.
   useLayoutEffect(() => {
@@ -51,6 +55,19 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
     e.preventDefault()
     const v = comment.trim()
     if (v && (await a.addComment(t, v))) setComment('')
+  }
+  // "@" autocomplete in the comment field (mentioned members get an e-mail).
+  const found = mClosed ? null : suggestions(m, comment)
+  const sg = found?.sym === '@' ? found : null
+  const idx = sg ? Math.min(mIdx, sg.items.length - 1) : 0
+  const pick = (key: string) => (setComment(applySuggestion(comment, '@', key)), setMIdx(0))
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!sg) return
+    const n = sg.items.length
+    if (e.key === 'ArrowDown') (e.preventDefault(), setMIdx((idx + 1) % n))
+    else if (e.key === 'ArrowUp') (e.preventDefault(), setMIdx((idx - 1 + n) % n))
+    else if (e.key === 'Enter' || e.key === 'Tab') (e.preventDefault(), pick(sg.items[idx].p.handle))
+    else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), setMClosed(true))
   }
 
   return (
@@ -191,13 +208,43 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
                 <Avatar p={p} size={28} title={p.full} />
                 <div className="comment-body">
                   <span className="comment-meta"><strong>{p.isMe ? 'Toi' : p.name}</strong> · {ago(c.createdAt)}</span>
-                  <span className="comment-text">{c.body}</span>
+                  <span className="comment-text"><RichText m={m} text={c.body} /></span>
                 </div>
               </div>
             )
           })}
-          <form className="field" onSubmit={send}>
-            <input id="comment" className="field-input" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Écris un mot… @pseudo pour mentionner" />
+          <form className="field comment-form" onSubmit={send}>
+            <input
+              id="comment"
+              className="field-input"
+              value={comment}
+              onChange={(e) => (setComment(e.target.value), setMClosed(false), setMIdx(0))}
+              onKeyDown={onKey}
+              autoComplete="off"
+              placeholder="Écris un mot… @pseudo pour mentionner (reçoit un e-mail)"
+            />
+            {sg && (
+              <div className="sugg-pop sugg-pop-up anim-pop" role="listbox" aria-label="Mentionner">
+                <span className="pop-label">Mentionner</span>
+                {sg.items.map(({ p }, i) => (
+                  <button
+                    key={p.iri}
+                    type="button"
+                    role="option"
+                    aria-selected={i === idx}
+                    className={cx('menu-item sugg-item', i === idx && 'is-on')}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pick(p.handle)}
+                  >
+                    <Avatar p={p} size={30} title="" className="av-sugg" />
+                    <span className="sugg-text">
+                      <span className="sugg-primary">@{p.handle}</span>
+                      <span className="sugg-secondary ellipsis">{p.full}{p.invited ? ' · invitation envoyée' : ''}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </form>
         </div>
 
