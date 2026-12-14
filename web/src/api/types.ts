@@ -29,6 +29,7 @@ export interface ApiUser {
   avatarBg: string
   avatarFg: string
   pending: boolean
+  team: Iri
 }
 
 export interface ApiStage {
@@ -111,6 +112,8 @@ export interface InvitedMember {
   user: Iri
   email: string
   handle: string
-  inviteUrl: string
+  /** Null for someone who already had an account: they just joined the projects. */
+  inviteUrl: string | null
   emailSent: boolean
+  existing?: boolean
 }

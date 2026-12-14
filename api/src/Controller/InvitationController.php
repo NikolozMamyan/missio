@@ -8,6 +8,7 @@ use App\Entity\Invitation;
 use App\Entity\Project;
 use App\Entity\User;
 use App\Enum\MemberRole;
+use App\Service\Notifier;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -22,8 +23,9 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Invites colleagues by e-mail. Each invitee immediately becomes a pending member
- * (assignable with @pseudo) and receives a link to choose a password.
+ * Invites colleagues by e-mail. A new address becomes a pending member of the team
+ * (assignable with @pseudo) and receives a link to choose a password. An address that
+ * already has an account (any team) simply joins the chosen projects.
  */
 #[Route('/api/team', format: 'json')]
 #[IsGranted('ROLE_MEMBER')]
@@ -35,6 +37,7 @@ final class InvitationController extends AbstractController
         private readonly EntityManagerInterface $em,
         private readonly MailerInterface $mailer,
         private readonly LoggerInterface $logger,
+        private readonly Notifier $notifier,
         #[Autowire('%env(FRONT_URL)%')] private readonly string $frontUrl,
         #[Autowire('%env(MAILER_FROM)%')] private readonly string $mailFrom,
         #[Autowire('%env(MAILER_DSN)%')] private readonly string $mailerDsn,
@@ -72,11 +75,23 @@ final class InvitationController extends AbstractController
 
         $memberCount = $this->em->getRepository(User::class)->count(['team' => $me->getTeam()]);
         $created = [];
+        $existing = [];
         $handles = [];
         foreach ($invitees as $i => $row) {
+            $email = mb_strtolower(trim((string) ($row['email'] ?? '')));
+            // Someone who already has an account (any team) joins the chosen projects, keeping their account.
+            $known = $email !== '' ? $this->em->getRepository(User::class)->findOneBy(['email' => $email]) : null;
+            if ($known) {
+                if (!$projects) {
+                    return $this->violations(["invitees[$i].email" => $email . ' a déjà un compte Missio : choisis au moins un projet où l’inviter.']);
+                }
+                $existing[] = $known;
+                continue;
+            }
+
             $user = (new User())
                 ->setTeam($me->getTeam())
-                ->setEmail((string) ($row['email'] ?? ''))
+                ->setEmail($email)
                 ->setHandle(trim((string) ($row['handle'] ?? '')))
                 ->setFullName((string) ($row['fullName'] ?? ''))
                 ->setRole($role)
@@ -104,9 +119,25 @@ final class InvitationController extends AbstractController
             }
             $result[] = ['user' => $user, 'invitation' => $invitation];
         }
+        $added = [];
+        foreach ($existing as $user) {
+            $joined = false;
+            foreach ($projects as $project) {
+                if (!$project->getMembers()->contains($user)) {
+                    $project->addMember($user);
+                    $this->em->persist(new Activity($project, $me, 'member.added', 'a ajouté ' . $user->getFullName() . ' (@' . $user->getHandle() . ') au projet'));
+                    $this->notifier->addedToProject($project, $user, $me);
+                    $joined = true;
+                }
+            }
+            $added[] = [
+                'user' => '/api/users/' . $user->getId(), 'email' => $user->getEmail(), 'handle' => $user->getHandle(),
+                'inviteUrl' => null, 'emailSent' => $joined && $user->wantsEmails() && !str_starts_with($this->mailerDsn, 'null://'), 'existing' => true,
+            ];
+        }
         $this->em->flush();
 
-        return new JsonResponse(['invited' => array_map(fn (array $r) => $this->send($r['user'], $r['invitation'], $me), $result)], 201);
+        return new JsonResponse(['invited' => [...array_map(fn (array $r) => $this->send($r['user'], $r['invitation'], $me), $result), ...$added]], 201);
     }
 
     /** New link for a pending member (the previous one stops working). */

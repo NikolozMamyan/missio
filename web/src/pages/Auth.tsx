@@ -82,7 +82,7 @@ export function Login() {
         {error && <span className="t-danger fs-13" role="alert">{error}</span>}
         <button type="submit" className={cx('btn btn-accent btn-48')} disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
       </form>
-      <p className="t-muted fs-13 auth-foot">Pas encore d’équipe ? <Link to="/inscription" className="t-accent fw600">Créer un espace</Link></p>
+      <p className="t-muted fs-13 auth-foot">Pas encore de compte ? <Link to="/inscription" className="t-accent fw600">Créer un compte</Link></p>
     </AuthShell>
   )
 }
@@ -107,14 +107,14 @@ export function Register() {
   }
 
   return (
-    <AuthShell title="Créer ton espace" sub="Tu seras admin de l’équipe et pourras inviter tes collègues.">
+    <AuthShell title="Créer ton compte" sub="Tu auras ton propre espace, tu pourras créer tes projets et être invité dans ceux des autres.">
       <form className="stack-14" onSubmit={submit}>
-        <Field id="team" label="Nom de l’équipe" autoFocus placeholder="ex. Agence Durand" {...bind('teamName')} />
+        <Field id="team" label="Nom de ton espace" autoFocus placeholder="ex. Agence Durand" {...bind('teamName')} />
         <Field id="name" label="Ton nom" autoComplete="name" placeholder="Prénom Nom" {...bind('fullName')} />
         <Field id="email" label="E-mail" type="email" autoComplete="email" {...bind('email')} />
         <Field id="password" label="Mot de passe" type="password" autoComplete="new-password" minLength={8} placeholder="8 caractères minimum" {...bind('password')} />
         {error && <span className="t-danger fs-13" role="alert">{error}</span>}
-        <button type="submit" className="btn btn-accent btn-48" disabled={busy}>{busy ? 'Création…' : 'Créer mon espace'}</button>
+        <button type="submit" className="btn btn-accent btn-48" disabled={busy}>{busy ? 'Création…' : 'Créer mon compte'}</button>
       </form>
       <p className="t-muted fs-13 auth-foot">Déjà un compte ? <Link to="/connexion" className="t-accent fw600">Se connecter</Link></p>
     </AuthShell>

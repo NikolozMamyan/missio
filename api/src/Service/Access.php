@@ -11,15 +11,11 @@ final class Access
 {
     public static function seesProject(User $user, Project $project): bool
     {
-        return $project->getTeam() === $user->getTeam()
-            && $project->getMembers()->contains($user);
+        return $project->getMembers()->contains($user);
     }
 
     public static function seesTask(User $user, Task $task): bool
     {
-        if ($task->getTeam() !== $user->getTeam()) {
-            return false;
-        }
         $project = $task->getProject();
         if ($project) {
             return self::seesProject($user, $project);

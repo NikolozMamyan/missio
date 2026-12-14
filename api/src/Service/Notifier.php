@@ -170,7 +170,7 @@ final class Notifier
 
     private function queue(User $to, string $subject, array $context, Task $task, User $from): void
     {
-        if (!$to->wantsEmails() || $to->getTeam() !== $from->getTeam()) {
+        if (!$to->wantsEmails()) {
             return;
         }
         // Never mail anything about a task the recipient cannot open.

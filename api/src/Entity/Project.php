@@ -24,9 +24,9 @@ use Symfony\Component\Validator\Constraints as Assert;
         new GetCollection(),
         new Get(),
         new Post(security: "is_granted('ROLE_MEMBER')"),
-        // Renaming and deleting: team admins and the project's creator.
-        new Patch(security: "is_granted('ROLE_ADMIN') or (is_granted('ROLE_MEMBER') and object.getCreatedBy() == user)"),
-        new Delete(security: "is_granted('ROLE_ADMIN') or (is_granted('ROLE_MEMBER') and object.getCreatedBy() == user)"),
+        // Renaming and deleting: admins of the project's team and the project's creator.
+        new Patch(security: "(is_granted('ROLE_ADMIN') and object.getTeam() == user.getTeam()) or (is_granted('ROLE_MEMBER') and object.getCreatedBy() == user)"),
+        new Delete(security: "(is_granted('ROLE_ADMIN') and object.getTeam() == user.getTeam()) or (is_granted('ROLE_MEMBER') and object.getCreatedBy() == user)"),
     ],
     normalizationContext: ['groups' => ['project:read']],
     denormalizationContext: ['groups' => ['project:write']],

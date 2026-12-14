@@ -53,6 +53,13 @@ final class DemoCommand extends Command
         foreach ($this->em->getRepository(Team::class)->findBy(['name' => self::TEAM]) as $old) {
             $this->em->remove($old); // cascades in the database
         }
+        // Demo people removed from the team keep their account in a workspace of their own: remove those too.
+        $this->em->flush();
+        $others = $this->em->createQuery('SELECT DISTINCT IDENTITY(u.team) FROM ' . User::class . ' u WHERE u.email LIKE :d')
+            ->setParameter('d', '%@' . self::DOMAIN)->getSingleColumnResult();
+        foreach ($others as $teamId) {
+            $this->em->remove($this->em->getReference(Team::class, $teamId));
+        }
         $this->em->flush();
         $this->em->clear();
 

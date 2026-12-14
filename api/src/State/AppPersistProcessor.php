@@ -73,8 +73,14 @@ final class AppPersistProcessor implements ProcessorInterface
         }
 
         $project = $task->getProject();
+        // A task lives in its project's team (members may come from other teams); without a project, in the user's.
+        if ($project) {
+            $task->setTeam($project->getTeam());
+        } elseif ($previous instanceof Task && $previous->getProject() !== null) {
+            $task->setTeam($user->getTeam());
+        }
         // The stage always comes from the task's project (same label when the project changes).
-        $stage = $this->stages->resolve($task->getStage(), $user->getTeam(), $project);
+        $stage = $this->stages->resolve($task->getStage(), $task->getTeam(), $project);
         if ($stage !== $task->getStage()) {
             $task->setStage($stage);
         }
@@ -133,14 +139,19 @@ final class AppPersistProcessor implements ProcessorInterface
         if ($task?->getProject()) {
             $this->log($task->getProject(), $user, 'comment.created', 'a commenté « ' . $task->getTitle() . ' »', $comment->getBody());
         }
-        if (Notifier::mentions($comment->getBody()) || $task?->getAssignee()) {
-            $this->notifier->commented($comment, $user, $this->em->getRepository(User::class)->findBy(['team' => $user->getTeam()]));
+        if ($task && (Notifier::mentions($comment->getBody()) || $task->getAssignee())) {
+            // Who can be mentioned: the project's members, or the team for a task without a project.
+            $people = $task->getProject() ? $task->getProject()->getMembers()->toArray() : $this->em->getRepository(User::class)->findBy(['team' => $user->getTeam()]);
+            $this->notifier->commented($comment, $user, $people);
         }
     }
 
     /** New stages go right before the "done" stage of their set, which always stays last. */
     private function newStage(Stage $stage): void
     {
+        if ($stage->getProject()) {
+            $stage->setTeam($stage->getProject()->getTeam());
+        }
         $stages = $this->em->getRepository(Stage::class)->findBy(['team' => $stage->getTeam(), 'project' => $stage->getProject()], ['position' => 'ASC']);
         $position = 0;
         $done = null;

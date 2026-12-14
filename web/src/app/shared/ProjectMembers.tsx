@@ -29,7 +29,7 @@ export function ProjectMembers({ m, a, pr, variant }: { m: Model; a: Actions; pr
           <span className="team-row-info">
             <span className="fw600 ellipsis">{p.isMe ? `${p.full} (toi)` : p.full}</span>
             <span className="t-muted fs-125 ellipsis">
-              @{p.handle}{p.iri === pr.createdBy ? ' · créateur du projet' : ''}{p.invited ? ' · invitation en attente' : ''}
+              @{p.handle}{p.external ? ' · hors équipe' : ''}{p.iri === pr.createdBy ? ' · créateur du projet' : ''}{p.invited ? ' · invitation en attente' : ''}
             </span>
           </span>
           {on && canRemove(p) && (
@@ -64,13 +64,13 @@ export function ProjectMembers({ m, a, pr, variant }: { m: Model; a: Actions; pr
       </div>
       {canAdd && outside.length > 0 && (
         <div className="stack-8">
-          <h3 className="section-label">Reste de l’équipe · {pl(outside.length, 'personne', 'personnes')}</h3>
+          <h3 className="section-label">Autres personnes · {pl(outside.length, 'personne', 'personnes')}</h3>
           {outside.map(row)}
         </div>
       )}
       {canAdd && (
         <button type="button" className="btn btn-dashed" onClick={() => set({ membersOf: null, showInvite: true, inviteProjects: [pr.iri] })}>
-          <Icon name="mail" size={16} />Inviter quelqu’un de nouveau par e-mail
+          <Icon name="mail" size={16} />Inviter par e-mail (même s’il a déjà un compte)
         </button>
       )}
     </>

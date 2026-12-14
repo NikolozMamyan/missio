@@ -28,6 +28,8 @@ interface Row {
   initials: string
   bg: string
   fg: string
+  /** Already has an account: joins the projects, no new account. */
+  existing?: boolean
 }
 
 export function InviteDialog({ m, a, variant }: { m: Model; a: Actions; variant: 'modal' | 'sheet' }) {
@@ -61,16 +63,20 @@ export function InviteDialog({ m, a, variant }: { m: Model; a: Actions; variant:
       if (!validEmail(email)) {
         bad.push(raw)
         err = `« ${raw} » ne ressemble pas à une adresse e-mail.`
-      } else if (inv.some((x) => x.email === email) || m.people.some((p) => p.email === email)) {
-        err = m.people.some((p) => p.email === email)
-          ? `${email} est déjà dans l’équipe : ajoute-le depuis « Membres » du projet.`
-          : `${email} est déjà dans la liste.`
-      } else inv.push(derive(email, inv))
+      } else if (inv.some((x) => x.email === email)) {
+        err = `${email} est déjà dans la liste.`
+      } else {
+        const known = m.people.find((p) => p.email === email)
+        if (known && !projects.length) err = `${known.full} a déjà un compte : choisis au moins un projet où l’inviter.`
+        else if (known) inv.push({ email, handle: known.handle, base: known.handle, auto: false, full: known.full, initials: known.initials, bg: known.bg, fg: known.fg, existing: true })
+        else inv.push(derive(email, inv))
+      }
     }
     return { inv, bad, err }
   }
 
   const conflictOf = (iv: Row, i: number, list: Row[]) => {
+    if (iv.existing) return ''
     if (!iv.handle) return 'Choisis un pseudo.'
     const p = m.people.find((x) => x.handle === iv.handle)
     if (p) return `@${iv.handle} est déjà utilisé par ${p.full}.`
@@ -133,8 +139,11 @@ export function InviteDialog({ m, a, variant }: { m: Model; a: Actions; variant:
       const res = await a.invite(inv.map((x) => ({ email: x.email, handle: x.handle, fullName: x.full })), role, projects)
       setDone(res)
       const sent = res.every((x) => x.emailSent)
+      const r0 = res[0]
       flash(res.length === 1
-        ? `${sent ? 'Invitation envoyée' : 'Invitation créée'} à ${res[0].email} · écris @${res[0].handle} pour lui confier une tâche`
+        ? r0.existing
+          ? `${r0.email} avait déjà un compte : ajouté·e au projet${sent ? ' et prévenu·e par e-mail' : ''}`
+          : `${sent ? 'Invitation envoyée' : 'Invitation créée'} à ${r0.email} · écris @${r0.handle} pour lui confier une tâche`
         : `${res.length} invitations ${sent ? 'envoyées' : 'créées'} · ${res.map((x) => '@' + x.handle).join(', ')} sont prêts`)
     } catch (err) {
       setError(err instanceof ApiError ? err.violations[0]?.message ?? err.message : 'Envoi impossible, réessaie.')
@@ -197,9 +206,11 @@ export function InviteDialog({ m, a, variant }: { m: Model; a: Actions; variant:
             <div key={x.user} className="stack-6">
               <span className="fs-14">
                 <strong>@{x.handle}</strong> <span className="t-muted">· {x.email}</span>{' '}
-                <span className={x.emailSent ? 't-teal fw600' : 't-muted'}>· {x.emailSent ? 'e-mail envoyé' : 'e-mail non envoyé'}</span>
+                <span className={x.emailSent ? 't-teal fw600' : 't-muted'}>
+                  · {x.existing ? 'avait déjà un compte, ajouté·e au projet' : x.emailSent ? 'e-mail envoyé' : 'e-mail non envoyé'}
+                </span>
               </span>
-              <LinkField url={x.inviteUrl} />
+              {x.inviteUrl && <LinkField url={x.inviteUrl} />}
             </div>
           ))}
         </div>
@@ -225,7 +236,7 @@ export function InviteDialog({ m, a, variant }: { m: Model; a: Actions; variant:
             <span className="invite-mark" aria-hidden="true"><Icon name="mail" size={22} /></span>
             <div className="stack-6">
               <h2 className="modal-title modal-title-25">Inviter des collègues</h2>
-              <p className="modal-sub lh-145">Le @pseudo est créé tout seul à partir de l’e-mail. Tu pourras ensuite écrire @pseudo pour leur confier une tâche.</p>
+              <p className="modal-sub lh-145">Le @pseudo est créé tout seul à partir de l’e-mail. Quelqu’un qui a déjà un compte Missio est simplement ajouté aux projets choisis.</p>
             </div>
           </div>
           {closeBtn}
@@ -267,11 +278,12 @@ export function InviteDialog({ m, a, variant }: { m: Model; a: Actions; variant:
         <div className="stack-8">
           {rows.map((iv, i) => {
             const conflict = conflictOf(iv, i, rows)
-            const note = conflict || (iv.auto && iv.handle !== iv.base ? `@${iv.base} était déjà pris, on a choisi @${iv.handle}.${mobile ? '' : ' Tu peux le modifier.'}` : '')
+            const note = iv.existing ? 'A déjà un compte : il sera ajouté aux projets choisis.' : conflict || (iv.auto && iv.handle !== iv.base ? `@${iv.base} était déjà pris, on a choisi @${iv.handle}.${mobile ? '' : ' Tu peux le modifier.'}` : '')
             const handleInput = (
               <input
                 className="handle-input"
                 value={iv.handle}
+                readOnly={iv.existing}
                 onChange={(e) => {
                   const h = norm(e.target.value).replace(/[^a-z0-9._-]/g, '')
                   setRows(rows.map((x, j) => (j === i ? { ...x, handle: h, auto: false } : x)))
@@ -355,7 +367,7 @@ export function InviteDialog({ m, a, variant }: { m: Model; a: Actions; variant:
         </button>
       ) : (
         <div className="invite-foot">
-          <span className="t-muted fs-125">Ils recevront un lien pour rejoindre Missio.</span>
+          <span className="t-muted fs-125">Les nouveaux recevront un lien pour rejoindre Missio.</span>
           <div className="row-10">
             <button type="button" className="btn btn-outline btn-48" onClick={close}>Annuler</button>
             <button type="submit" className="btn btn-accent btn-48" style={nInv && !busy ? undefined : { opacity: 0.45 }}>

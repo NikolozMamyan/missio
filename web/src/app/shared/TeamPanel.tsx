@@ -33,14 +33,16 @@ export function TeamPanel({ m, a, variant }: { m: Model; a: Actions; variant: 'm
   const [links, setLinks] = useState<Record<string, string>>({})
   const [confirm, setConfirm] = useState<string | null>(null)
   const isAdmin = m.me.role === 'admin'
-  const members = m.people.filter((p) => !p.invited)
-  const invited = m.people.filter((p) => p.invited)
+  const members = m.people.filter((p) => !p.invited && !p.external)
+  const invited = m.people.filter((p) => p.invited && !p.external)
+  const external = m.people.filter((p) => p.external)
   const close = () => set({ showTeam: false })
 
   const newLink = async (p: Person) => {
     const r = await a.reinvite(p)
-    if (!r) return
-    setLinks((l) => ({ ...l, [p.iri]: r.inviteUrl }))
+    const url = r?.inviteUrl
+    if (!r || !url) return
+    setLinks((l) => ({ ...l, [p.iri]: url }))
     flash(r.emailSent ? `Nouvelle invitation envoyée à ${r.email}` : 'Nouveau lien créé · copie-le pour le partager')
   }
 
@@ -57,18 +59,24 @@ export function TeamPanel({ m, a, variant }: { m: Model; a: Actions; variant: 'm
             <Icon name="mail" size={14} />Renvoyer l’invitation
           </button>
         )}
-        {isAdmin && !p.isMe && (confirm === p.iri ? (
+        {isAdmin && !p.isMe && !p.external && (confirm === p.iri ? (
           <span className="row-8">
             <button type="button" className="btn btn-outline btn-sm t-danger" onClick={() => void a.removeMember(p)}>Retirer</button>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirm(null)}>Annuler</button>
           </span>
         ) : (
-          <button type="button" className="icon-btn icon-btn-36 t-muted" aria-label={`Retirer ${p.full} de l’équipe`} onClick={() => setConfirm(p.iri)}>
+          <button type="button" className="icon-btn icon-btn-36 t-muted" aria-label={p.invited ? `Annuler l’invitation de ${p.email}` : `Retirer ${p.full} de l’équipe`} onClick={() => setConfirm(p.iri)}>
             <Icon name="trash" size={16} />
           </button>
         ))}
       </div>
-      {confirm === p.iri && <span className="t-danger fs-125">Ses tâches resteront, sans personne attribuée.</span>}
+      {confirm === p.iri && (
+        <span className="t-danger fs-125">
+          {p.invited
+            ? 'L’invitation sera annulée.'
+            : 'Son compte est conservé : il quitte l’équipe et ses projets, et ses tâches de l’équipe ne lui sont plus attribuées.'}
+        </span>
+      )}
       {links[p.iri] && <LinkField url={links[p.iri]} />}
     </div>
   )
@@ -84,6 +92,13 @@ export function TeamPanel({ m, a, variant }: { m: Model; a: Actions; variant: 'm
           <h3 className="section-label">Invitations en attente · {invited.length}</h3>
           {invited.map(row)}
           <span className="t-muted fs-125">Un nouveau lien remplace le précédent.</span>
+        </div>
+      )}
+      {external.length > 0 && (
+        <div className="stack-10">
+          <h3 className="section-label">Hors équipe · {external.length}</h3>
+          {external.map(row)}
+          <span className="t-muted fs-125">Ils ont leur propre compte et partagent un ou plusieurs projets avec toi. Gère-les depuis « Membres » de chaque projet.</span>
         </div>
       )}
       {m.canEdit && (

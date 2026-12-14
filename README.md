@@ -48,6 +48,12 @@ Sans démo : « Créer un espace » sur l'écran de connexion crée une équipe 
   créateur et la personne à qui elle est confiée. Tout membre crée ses projets ; « Membres » sur un projet permet d'y ajouter quelqu'un (membres du projet),
   de le retirer (admin ou créateur) ou de le quitter (`/api/projects/{id}/members/{userId}`, PUT / DELETE).
   Confier une tâche d'un projet à quelqu'un l'ajoute au projet. Règles communes : `src/Service/Access.php`.
+- **Comptes indépendants** : chacun peut créer son compte (« Créer un compte », avec son propre espace). Inviter par e-mail
+  une adresse qui a déjà un compte l'ajoute simplement aux projets choisis : un projet peut réunir des gens de plusieurs
+  équipes (« Hors équipe » dans « Mon équipe »). Les admins n'ont de droits que sur leur équipe.
+- **Retirer de l'équipe** (admin, `DELETE /api/team/members/{id}`) ne supprime jamais le compte : la personne quitte les
+  projets de l'équipe, ses tâches d'équipe ne lui sont plus attribuées et elle repart dans son propre espace avec ses
+  tâches perso. Pour une invitation pas encore acceptée, l'invitation est annulée.
 - **Invitations** : un membre invité existe tout de suite (assignable par @pseudo) et reçoit un lien
   `/invitation/{token}` pour choisir son mot de passe. L'e-mail passe par Symfony Mailer : `MAILER_DSN=null://null`
   par défaut, donc **le lien est affiché à l'auteur de l'invitation** pour qu'il le partage. Configurer `MAILER_DSN`

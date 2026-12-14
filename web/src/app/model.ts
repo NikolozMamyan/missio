@@ -30,6 +30,8 @@ export interface Person {
   invited: boolean
   role: Role
   isMe: boolean
+  /** From another team, met in a shared project. */
+  external: boolean
 }
 
 export interface Proj {
@@ -101,7 +103,7 @@ export interface Model {
 
 const UNKNOWN: Person = {
   iri: '', id: 0, handle: 'inconnu', name: 'Personne', full: 'Personne', initials: '?', bg: 'var(--sunken-2)', fg: 'var(--muted)',
-  email: '', invited: false, role: 'member', isMe: false,
+  email: '', invited: false, role: 'member', isMe: false, external: false,
 }
 
 const POLL = 20_000
@@ -122,7 +124,7 @@ export function useModel(me: Me): Model | null {
       return {
         iri: u['@id'], id: u.id, handle: u.handle, name: firstName(u.fullName), full: u.fullName, initials: u.initials,
         bg: isMe ? 'var(--me-bg)' : u.avatarBg, fg: isMe ? 'var(--me-fg)' : u.avatarFg,
-        email: u.email, invited: u.pending, role: u.role, isMe,
+        email: u.email, invited: u.pending, role: u.role, isMe, external: u.team !== me.team['@id'],
       }
     })
     // "Moi" first, like in the mockups.

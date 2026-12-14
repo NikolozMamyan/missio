@@ -3,7 +3,6 @@
 namespace App\Entity;
 
 use ApiPlatform\Metadata\ApiResource;
-use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
@@ -29,8 +28,9 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new GetCollection(),
         new Get(),
-        new Patch(security: "is_granted('ROLE_ADMIN') or object == user"),
-        new Delete(security: "is_granted('ROLE_ADMIN') and object != user"),
+        // Admins edit their own team's members only (people from other teams can share a project).
+        new Patch(security: "object == user or (is_granted('ROLE_ADMIN') and object.getTeam() == user.getTeam())"),
+        // No Delete: removing someone from the team keeps their account (TeamMemberController).
     ],
     normalizationContext: ['groups' => ['user:read']],
     denormalizationContext: ['groups' => ['user:write']],
@@ -49,7 +49,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, TeamOwn
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-    #[Groups(['me:read'])]
+    #[Groups(['user:read', 'me:read'])]
     private ?Team $team = null;
 
     #[ORM\Column(length: 180)]

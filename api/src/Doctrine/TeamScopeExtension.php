@@ -19,9 +19,9 @@ use Doctrine\ORM\QueryBuilder;
 use Symfony\Bundle\SecurityBundle\Security;
 
 /**
- * Every API read (collections, items and IRIs sent in request bodies) only sees
- * the logged-in user's team. Everyone, admins included, only sees the projects they belong to
- * (and their content), plus their own tasks without a project.
+ * Every API read (collections, items and IRIs sent in request bodies) is scoped to the logged-in user:
+ * the projects they belong to (any team: people are invited into projects across teams) and their content,
+ * their own tasks without a project, their team's members and the people they share a project with.
  */
 final class TeamScopeExtension implements QueryCollectionExtensionInterface, QueryItemExtensionInterface
 {
@@ -50,7 +50,6 @@ final class TeamScopeExtension implements QueryCollectionExtensionInterface, Que
         }
 
         $teamParam = $names->generateParameterName('team');
-        $qb->setParameter($teamParam, $user->getTeam());
         $meParam = $names->generateParameterName('me');
 
         // Alias of the project the row hangs from, null when not project-bound.
@@ -60,43 +59,45 @@ final class TeamScopeExtension implements QueryCollectionExtensionInterface, Que
 
         switch ($class) {
             case Team::class:
-                $qb->andWhere("$root = :$teamParam");
+                $qb->andWhere("$root = :$teamParam")->setParameter($teamParam, $user->getTeam());
                 return;
             case User::class:
-                $qb->andWhere("$root.team = :$teamParam");
+                // Own team, plus people met in a shared project (who may come from another team).
+                $sp = $names->generateJoinAlias('shared');
+                $qb->andWhere("$root.team = :$teamParam OR EXISTS (SELECT $sp.id FROM " . Project::class . " $sp"
+                    . " WHERE :$meParam MEMBER OF $sp.members AND $root MEMBER OF $sp.members)")
+                    ->setParameter($meParam, $user)->setParameter($teamParam, $user->getTeam());
                 return;
             case Stage::class:
-                $qb->andWhere("$root.team = :$teamParam");
+                // The team's stages (tasks without a project) and those of the user's projects.
                 $p = $this->join($qb, $names, "$root.project", true);
-                $qb->andWhere("$p.id IS NULL OR :$meParam MEMBER OF $p.members")->setParameter($meParam, $user);
+                $qb->andWhere("($p.id IS NULL AND $root.team = :$teamParam) OR ($p.id IS NOT NULL AND :$meParam MEMBER OF $p.members)")
+                    ->setParameter($meParam, $user)->setParameter($teamParam, $user->getTeam());
                 return;
             case Project::class:
-                $qb->andWhere("$root.team = :$teamParam");
                 $projectAlias = $root;
                 break;
             case Task::class:
-                $qb->andWhere("$root.team = :$teamParam");
                 $projectAlias = $this->join($qb, $names, "$root.project", true);
                 $taskAlias = $root;
                 break;
             case Section::class:
             case Activity::class:
                 $projectAlias = $this->join($qb, $names, "$root.project");
-                $qb->andWhere("$projectAlias.team = :$teamParam");
                 break;
             case Subtask::class:
             case Comment::class:
                 $taskAlias = $this->join($qb, $names, "$root.task");
-                $qb->andWhere("$taskAlias.team = :$teamParam");
                 $projectAlias = $this->join($qb, $names, "$taskAlias.project", true);
                 break;
             default:
                 return;
         }
 
+        // Projects are shared by membership only, whatever team the member comes from.
         $qb->setParameter($meParam, $user);
         if ($taskAlias === null || $user->isGuest()) {
-            // Projects shared with the user only; a guest never sees tasks without a project.
+            // A guest never sees tasks without a project.
             $qb->andWhere(":$meParam MEMBER OF $projectAlias.members");
             return;
         }

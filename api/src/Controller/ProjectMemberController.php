@@ -17,7 +17,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 /**
  * Who is in a project (projects are only visible to their members, admins included).
  * Adding: any member of the project or an admin (not guests).
- * Removing: an admin or the project's creator; anyone may leave, except the creator.
+ * Removing: an admin of the project's team or the project's creator; anyone may leave, except the creator.
+ * Members may come from other teams (invited into the project by e-mail).
  */
 #[Route('/api/projects/{id}/members/{userId}', requirements: ['id' => '\d+', 'userId' => '\d+'], format: 'json')]
 #[IsGranted('ROLE_USER')]
@@ -59,7 +60,9 @@ final class ProjectMemberController extends AbstractController
         if ($user === $project->getCreatedBy()) {
             return new JsonResponse(['detail' => 'Le créateur du projet en reste membre.'], 403);
         }
-        $allowed = $user === $me || $this->isGranted('ROLE_ADMIN') || (!$me->isGuest() && $project->getCreatedBy() === $me);
+        $allowed = $user === $me
+            || ($this->isGranted('ROLE_ADMIN') && $project->getTeam() === $me->getTeam())
+            || (!$me->isGuest() && $project->getCreatedBy() === $me);
         if (!$allowed) {
             return new JsonResponse(['detail' => 'Seuls un admin et le créateur du projet peuvent retirer quelqu’un.'], 403);
         }
@@ -83,7 +86,15 @@ final class ProjectMemberController extends AbstractController
         if ($project && !Access::seesProject($me, $project)) {
             $project = null;
         }
-        $user = $this->em->getRepository(User::class)->findOneBy(['id' => $userId, 'team' => $me->getTeam()]);
+        // Anyone the user knows: their team, or someone they already share a project with.
+        $user = $this->em->getRepository(User::class)->find($userId);
+        if ($user && $user->getTeam() !== $me->getTeam()) {
+            $shared = (int) $this->em->createQuery('SELECT COUNT(p.id) FROM ' . Project::class . ' p WHERE :me MEMBER OF p.members AND :u MEMBER OF p.members')
+                ->setParameter('me', $me)->setParameter('u', $user)->getSingleScalarResult();
+            if (!$shared) {
+                $user = null;
+            }
+        }
 
         return [$me, $project, $user];
     }
