@@ -43,9 +43,9 @@ Sans démo : « Créer un espace » sur l'écran de connexion crée une équipe 
 - **Authentification** : cookie de session (`/api/auth/login|logout|me|register`), même origine que le front.
 - **Équipes** : chaque donnée appartient à une équipe ; l'API ne renvoie que celles de l'utilisateur connecté
   (`src/Doctrine/TeamScopeExtension.php`). Rôles : admin > membre > invité (lecture + commentaires sur ses projets).
-- **Projets privés** : un projet (ses tâches, étapes, sections, commentaires, activité) n'est visible que par ses membres ;
-  les admins voient tout. Une tâche sans projet n'est visible que par son créateur, la personne à qui elle est confiée
-  et les admins. Tout membre crée ses projets ; « Membres » sur un projet permet d'y ajouter quelqu'un (membres du projet),
+- **Projets privés** : un projet (ses tâches, étapes, sections, commentaires, activité) n'est visible que par ses membres,
+  admins compris (le rôle admin sert à gérer l'équipe, pas à tout voir). Une tâche sans projet n'est visible que par son
+  créateur et la personne à qui elle est confiée. Tout membre crée ses projets ; « Membres » sur un projet permet d'y ajouter quelqu'un (membres du projet),
   de le retirer (admin ou créateur) ou de le quitter (`/api/projects/{id}/members/{userId}`, PUT / DELETE).
   Confier une tâche d'un projet à quelqu'un l'ajoute au projet. Règles communes : `src/Service/Access.php`.
 - **Invitations** : un membre invité existe tout de suite (assignable par @pseudo) et reçoit un lien

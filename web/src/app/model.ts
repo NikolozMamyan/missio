@@ -93,7 +93,7 @@ export interface Model {
   firstStageOf: (project: Iri | null) => Stg | undefined
   doneStageOf: (project: Iri | null) => Stg | undefined
   isOpen: (t: TaskVM) => boolean
-  /** Same rules as the API: admins see everything, others the projects they belong to and their own tasks without a project. */
+  /** Same rules as the API: the projects one belongs to, and one's own tasks without a project. */
   canSee: (p: Person, t: TaskVM) => boolean
   /** Rename / delete: team admins and the project's creator. */
   canManage: (p: Proj) => boolean
@@ -176,7 +176,6 @@ export function useModel(me: Me): Model | null {
       doneStageOf: (p) => stagesOf(p).find((s) => s.done),
       isOpen: (t) => !doneIris.has(t.stage),
       canSee: (p, t) => {
-        if (p.role === 'admin') return true
         const pr = t.project ? pjByIri.get(t.project) : undefined
         if (t.project) return !!pr?.members.includes(p.iri)
         return p.role !== 'guest' && (t.assignee === p.iri || t.createdBy === p.iri)

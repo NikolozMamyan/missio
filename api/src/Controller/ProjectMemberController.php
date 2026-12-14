@@ -15,7 +15,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
- * Who is in a project (projects are only visible to their members, admins see all).
+ * Who is in a project (projects are only visible to their members, admins included).
  * Adding: any member of the project or an admin (not guests).
  * Removing: an admin or the project's creator; anyone may leave, except the creator.
  */

@@ -261,7 +261,7 @@ export function useActions(m: Model) {
       async removeFromProject(p: Proj, who: Person) {
         try {
           await api(`/projects/${p.id}/members/${who.id}`, { method: 'DELETE' })
-          if (who.isMe && m.me.role !== 'admin') set({ nav: 'today', query: '', openId: null, mScreen: 'today', mProject: null })
+          if (who.isMe) set({ nav: 'today', query: '', openId: null, mScreen: 'today', mProject: null })
           await Promise.all([K.projects, K.tasks, K.stages, K.sections, K.subtasks].map((queryKey) => qc.invalidateQueries({ queryKey })))
           refreshActivity()
           flash(who.isMe ? `Tu as quitté « ${p.name} »` : `${who.full} a été retiré·e de « ${p.name} »`)

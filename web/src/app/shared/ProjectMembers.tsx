@@ -6,7 +6,7 @@ import type { Model, Person, Proj } from '../model'
 import { useUi } from '../ui'
 
 /**
- * Who is in a project. Projects are only visible to their members (admins see all).
+ * Who is in a project. Projects are only visible to their members, admins included.
  * Members of the project add people; admins and the creator remove them; anyone may leave.
  */
 export function ProjectMembers({ m, a, pr, variant }: { m: Model; a: Actions; pr: Proj; variant: 'modal' | 'sheet' }) {
@@ -22,7 +22,6 @@ export function ProjectMembers({ m, a, pr, variant }: { m: Model; a: Actions; pr
 
   const row = (p: Person) => {
     const on = isIn(p)
-    const adminNote = !on && p.role === 'admin' ? ' · voit déjà tous les projets' : ''
     return (
       <div key={p.iri} className="team-row anim-chip">
         <div className="team-row-main">
@@ -30,7 +29,7 @@ export function ProjectMembers({ m, a, pr, variant }: { m: Model; a: Actions; pr
           <span className="team-row-info">
             <span className="fw600 ellipsis">{p.isMe ? `${p.full} (toi)` : p.full}</span>
             <span className="t-muted fs-125 ellipsis">
-              @{p.handle}{p.iri === pr.createdBy ? ' · créateur du projet' : ''}{p.invited ? ' · invitation en attente' : ''}{adminNote}
+              @{p.handle}{p.iri === pr.createdBy ? ' · créateur du projet' : ''}{p.invited ? ' · invitation en attente' : ''}
             </span>
           </span>
           {on && canRemove(p) && (
@@ -53,7 +52,7 @@ export function ProjectMembers({ m, a, pr, variant }: { m: Model; a: Actions; pr
       <div className={mobile ? 'm-sheet-head m-sheet-head-top' : 'modal-head'}>
         <div className="stack-6">
           <h2 className={mobile ? 'm-sheet-title' : 'modal-title modal-title-25'}>Membres de « {pr.name} »</h2>
-          <p className="modal-sub lh-145">Seuls les membres voient ce projet, ses tâches et ses commentaires. Les admins de l’équipe voient tous les projets.</p>
+          <p className="modal-sub lh-145">Seuls les membres voient ce projet, ses tâches et ses commentaires, admins compris.</p>
         </div>
         <button type="button" className={mobile ? 'm-icon-btn m-icon-btn-plain' : 'icon-btn icon-btn-40'} onClick={close} aria-label="Fermer">
           <Icon name="close" size={18} sw={2.2} />

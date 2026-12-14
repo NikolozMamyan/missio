@@ -15,13 +15,12 @@ use App\Entity\Subtask;
 use App\Entity\Task;
 use App\Entity\Team;
 use App\Entity\User;
-use App\Enum\MemberRole;
 use Doctrine\ORM\QueryBuilder;
 use Symfony\Bundle\SecurityBundle\Security;
 
 /**
  * Every API read (collections, items and IRIs sent in request bodies) only sees
- * the logged-in user's team. Below admin, a user only sees the projects they belong to
+ * the logged-in user's team. Everyone, admins included, only sees the projects they belong to
  * (and their content), plus their own tasks without a project.
  */
 final class TeamScopeExtension implements QueryCollectionExtensionInterface, QueryItemExtensionInterface
@@ -68,10 +67,8 @@ final class TeamScopeExtension implements QueryCollectionExtensionInterface, Que
                 return;
             case Stage::class:
                 $qb->andWhere("$root.team = :$teamParam");
-                if (!$this->seesAll($user)) {
-                    $p = $this->join($qb, $names, "$root.project", true);
-                    $qb->andWhere("$p.id IS NULL OR :$meParam MEMBER OF $p.members")->setParameter($meParam, $user);
-                }
+                $p = $this->join($qb, $names, "$root.project", true);
+                $qb->andWhere("$p.id IS NULL OR :$meParam MEMBER OF $p.members")->setParameter($meParam, $user);
                 return;
             case Project::class:
                 $qb->andWhere("$root.team = :$teamParam");
@@ -97,9 +94,6 @@ final class TeamScopeExtension implements QueryCollectionExtensionInterface, Que
                 return;
         }
 
-        if ($this->seesAll($user)) {
-            return;
-        }
         $qb->setParameter($meParam, $user);
         if ($taskAlias === null || $user->isGuest()) {
             // Projects shared with the user only; a guest never sees tasks without a project.
@@ -109,12 +103,6 @@ final class TeamScopeExtension implements QueryCollectionExtensionInterface, Que
         // Tasks of the user's projects, plus their own tasks without a project (created by or for them).
         $qb->andWhere("($projectAlias.id IS NOT NULL AND :$meParam MEMBER OF $projectAlias.members)"
             . " OR ($projectAlias.id IS NULL AND ($taskAlias.assignee = :$meParam OR $taskAlias.createdBy = :$meParam))");
-    }
-
-    /** Admins manage the whole team, so they see every project. */
-    private function seesAll(User $user): bool
-    {
-        return $user->getRole() === MemberRole::Admin;
     }
 
     private function join(QueryBuilder $qb, QueryNameGeneratorInterface $names, string $path, bool $left = false): string
