@@ -20,6 +20,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * Runs before every API write: attaches new rows to the user's team and author,
@@ -87,6 +88,11 @@ final class AppPersistProcessor implements ProcessorInterface
 
         // Whoever gets a task of a project joins it, so they can see the task.
         $assignee = $task->getAssignee();
+        // Without a project a task stays in its workspace: it is shared through projects only.
+        if (!$project && $assignee && $assignee->getTeam() !== $task->getTeam()
+            && ($isNew || !$previous instanceof Task || $previous->getAssignee()?->getId() !== $assignee->getId())) {
+            throw new UnprocessableEntityHttpException('Une tâche sans projet reste dans ton espace : mets-la dans un projet partagé avec @' . $assignee->getHandle() . ' pour la lui confier.');
+        }
         if ($project && $assignee && !Access::seesProject($assignee, $project)) {
             $project->addMember($assignee);
             $this->log($project, $user, 'member.added', 'a ajouté ' . $assignee->getFullName() . ' (@' . $assignee->getHandle() . ') au projet');

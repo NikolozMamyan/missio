@@ -302,7 +302,7 @@ function NewTaskSheet({ m, a }: { m: Model; a: Actions }) {
         <div className="stack-10">
           <span className="label-13">Pour qui ?</span>
           <div className="m-who hscroll-none">
-            {m.people.map((p) => (
+            {m.people.filter((p) => proj || !p.external || who === p.iri).map((p) => (
               <button key={p.iri} type="button" className={cx('m-who-btn', who === p.iri && 'is-on')} aria-pressed={who === p.iri} onClick={() => set({ sWho: p.iri })}>
                 <Avatar p={p} size={46} title="" showInvited={false} />
                 <span className="m-who-name">{p.isMe ? 'Moi' : p.name}</span>

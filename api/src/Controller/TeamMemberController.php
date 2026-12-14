@@ -6,10 +6,8 @@ use App\Entity\Activity;
 use App\Entity\Invitation;
 use App\Entity\Project;
 use App\Entity\Task;
-use App\Entity\Team;
 use App\Entity\User;
-use App\Enum\MemberRole;
-use App\Service\Stages;
+use App\Service\TeamFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -18,9 +16,9 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
- * Removing someone from the team never deletes their account: they leave the team's projects,
- * its tasks stop being assigned to them, and they get a personal workspace of their own
- * (where they keep their personal tasks). A pending invitation is simply cancelled.
+ * Removing a contact never deletes their account: they leave the projects of my workspace and those
+ * projects' tasks stop being assigned to them. Someone still in my (shared) team gets a workspace of
+ * their own. A pending invitation of mine is cancelled; an invitee left with nothing is deleted.
  */
 #[Route('/api/team/members/{id}', requirements: ['id' => '\d+'], format: 'json')]
 #[IsGranted('ROLE_ADMIN')]
@@ -28,7 +26,7 @@ final class TeamMemberController extends AbstractController
 {
     public function __construct(
         private readonly EntityManagerInterface $em,
-        private readonly Stages $stages,
+        private readonly TeamFactory $factory,
     ) {
     }
 
@@ -37,51 +35,49 @@ final class TeamMemberController extends AbstractController
     {
         /** @var User $me */
         $me = $this->getUser();
-        $old = $me->getTeam();
-        $user = $this->em->getRepository(User::class)->findOneBy(['id' => $id, 'team' => $old]);
-        if (!$user) {
-            return new JsonResponse(['detail' => 'Membre introuvable.'], 404);
-        }
+        $mine = $me->getTeam();
+        $user = $this->em->getRepository(User::class)->find($id);
         if ($user === $me) {
-            return new JsonResponse(['detail' => 'Tu ne peux pas te retirer toi-même de l’équipe.'], 403);
+            return new JsonResponse(['detail' => 'Tu ne peux pas te retirer toi-même.'], 403);
+        }
+        $invitations = $user ? $this->em->getRepository(Invitation::class)->findBy(['user' => $user, 'invitedBy' => $me]) : [];
+        $projects = $user ? $this->em->createQuery('SELECT p FROM ' . Project::class . ' p WHERE p.team = :team AND :u MEMBER OF p.members')
+            ->setParameter('team', $mine)->setParameter('u', $user)->getResult() : [];
+        $sameTeam = $user && $user->getTeam() === $mine;
+        if (!$user || (!$sameTeam && !$projects && !$invitations)) {
+            return new JsonResponse(['detail' => 'Contact introuvable.'], 404);
         }
 
-        $projects = $this->em->createQuery('SELECT p FROM ' . Project::class . ' p WHERE p.team = :team AND :u MEMBER OF p.members')
-            ->setParameter('team', $old)->setParameter('u', $user)->getResult();
         foreach ($projects as $project) {
             $project->removeMember($user);
-            $this->em->persist(new Activity($project, $me, 'member.removed', 'a retiré ' . $user->getFullName() . ' (@' . $user->getHandle() . ') de l’équipe'));
+            $this->em->persist(new Activity($project, $me, 'member.removed', 'a retiré ' . $user->getFullName() . ' (@' . $user->getHandle() . ') du projet'));
         }
-        // The team's tasks are no longer theirs (personal ones without a project move with them below).
-        $this->em->createQuery('UPDATE ' . Task::class . ' t SET t.assignee = NULL WHERE t.assignee = :u AND t.team = :team AND (t.project IS NOT NULL OR t.createdBy <> :u OR t.createdBy IS NULL)')
-            ->setParameter('u', $user)->setParameter('team', $old)->execute();
+        // The tasks of my workspace's projects are no longer theirs.
+        $this->em->createQuery('UPDATE ' . Task::class . ' t SET t.assignee = NULL WHERE t.assignee = :u AND t.team = :team AND t.project IS NOT NULL')
+            ->setParameter('u', $user)->setParameter('team', $mine)->execute();
+
+        // My invitation is what linked us: without it (and without shared projects) we no longer see each other.
+        foreach ($invitations as $invitation) {
+            $this->em->remove($invitation);
+        }
+        $this->em->flush();
 
         if ($user->isPending()) {
-            // No account yet: cancel the invitation.
-            foreach ($this->em->getRepository(Invitation::class)->findBy(['user' => $user]) as $invitation) {
-                $this->em->remove($invitation);
+            // An invitee with no project left and no other invitation is gone (their empty workspace with them).
+            $left = (int) $this->em->createQuery('SELECT COUNT(p.id) FROM ' . Project::class . ' p WHERE :u MEMBER OF p.members')
+                ->setParameter('u', $user)->getSingleScalarResult()
+                + $this->em->getRepository(Invitation::class)->count(['user' => $user]);
+            if ($left === 0) {
+                $sameTeam ? $this->em->remove($user) : $this->em->remove($user->getTeam()); // cascades to the user
+                $this->em->flush();
+
+                return new Response(null, 204);
             }
-            $this->em->remove($user);
-            $this->em->flush();
-
-            return new Response(null, 204);
         }
 
-        $team = (new Team())->setName('Espace de ' . $user->getFullName());
-        $this->em->persist($team);
-        $this->stages->createDefaults($team, null);
-        $this->em->flush();
-
-        // Their own tasks without a project follow them, on the matching stage of the new workspace.
-        $personal = $this->em->createQuery('SELECT t FROM ' . Task::class . ' t WHERE t.team = :team AND t.project IS NULL AND t.createdBy = :u')
-            ->setParameter('team', $old)->setParameter('u', $user)->getResult();
-        foreach ($personal as $task) {
-            $task->setTeam($team);
-            $task->setStage($this->stages->resolve($task->getStage(), $team, null));
+        if ($sameTeam) {
+            $this->factory->moveToOwnSpace($user);
         }
-
-        $user->setTeam($team)->setRole(MemberRole::Admin);
-        $this->em->flush();
 
         return new Response(null, 204);
     }

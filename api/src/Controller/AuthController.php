@@ -117,7 +117,9 @@ final class AuthController extends AbstractController
             'email' => $user->getEmail(),
             'fullName' => $user->getFullName(),
             'handle' => $user->getHandle(),
-            'teamName' => $user->getTeam()?->getName(),
+            // What they are invited to: the projects shared with them (they have a workspace of their own).
+            'teamName' => implode(', ', array_map(fn (Project $p) => $p->getName(), $this->em->createQuery('SELECT p FROM ' . Project::class . ' p WHERE :u MEMBER OF p.members ORDER BY p.name')
+                ->setParameter('u', $user)->getResult())) ?: 'Missio',
             'invitedBy' => $invitation->getInvitedBy()?->getFullName(),
         ]);
     }

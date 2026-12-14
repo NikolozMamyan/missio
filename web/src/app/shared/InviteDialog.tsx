@@ -196,7 +196,7 @@ export function InviteDialog({ m, a, variant }: { m: Model; a: Actions; variant:
               {done.every((x) => x.emailSent)
                 ? 'Chaque personne a reçu son lien par e-mail. Le voici aussi, si tu préfères l’envoyer toi-même'
                 : 'Envoie ce lien à chaque personne'}{' '}
-              (il expire dans 14 jours). Dès qu’elle a choisi son mot de passe, elle est membre de l’équipe et connectée. Tu peux déjà lui confier des tâches.
+              (il expire dans 14 jours). Dès qu’elle a choisi son mot de passe, elle a son propre compte et voit les projets où tu l’as invitée. Tu peux déjà lui confier des tâches.
             </p>
           </div>
           {closeBtn}

@@ -125,7 +125,7 @@ export function Drawer({ m, a }: { m: Model; a: Actions }) {
         <div className="stack-12">
           <span className="field-label">Attribuée à</span>
           <div className="wrap-12">
-            {m.people.map((p) => {
+            {m.people.filter((p) => t.project || !p.external).map((p) => {
               const on = t.assignee === p.iri
               return (
                 <button

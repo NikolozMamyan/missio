@@ -247,8 +247,8 @@ export function Desktop({ m, a, onLogout }: Props) {
 /* ---------- Sidebar ---------- */
 function Sidebar({ m, counts, searchRef }: { m: Model; counts: Record<'today' | 'mine' | 'delegated' | 'all', number>; searchRef: React.RefObject<HTMLInputElement | null> }) {
   const { ui, set } = useUi()
-  const members = m.people.filter((p) => !p.invited && !p.external)
-  const invited = m.people.filter((p) => p.invited && !p.external)
+  const members = m.people.filter((p) => !p.invited)
+  const invited = m.people.filter((p) => p.invited)
   const teamLine = pl(members.length, 'membre', 'membres') + (invited.length ? ` · ${pl(invited.length, 'invitation', 'invitations')} en attente` : '')
 
   const navItem = (id: string, icon: React.ReactNode, label: string, count: number) => {
@@ -322,7 +322,7 @@ function Sidebar({ m, counts, searchRef }: { m: Model; counts: Record<'today' | 
               <span className="team-line">{teamLine}</span>
             </div>
             <div className="av-stack av-stack-8">
-              {m.people.filter((p) => !p.external).map((p) => <Avatar key={p.iri} p={p} size={32} />)}
+              {m.people.map((p) => <Avatar key={p.iri} p={p} size={32} />)}
             </div>
           </button>
           {m.canEdit && (

@@ -9,11 +9,11 @@
           <span style="font-size:21px;font-weight:700;letter-spacing:-.03em;vertical-align:middle;padding-left:8px;">missio</span>
         </td></tr>
         <tr><td style="font-size:24px;font-weight:600;letter-spacing:-.02em;padding-bottom:12px;">
-          {{ inviter }} t’invite à rejoindre « {{ team }} »
+          {{ inviter }} t’invite {% if team %}sur « {{ team }} »{% else %}sur Missio{% endif %}
         </td></tr>
         <tr><td style="font-size:15px;line-height:1.55;color:#4A4852;padding-bottom:24px;">
           Bonjour {{ name }},<br><br>
-          {{ inviter }} t’a ajouté·e à son équipe sur Missio, l’organisateur de tâches partagé.
+          {{ inviter }} t’invite à collaborer sur Missio, l’organisateur de tâches partagé. Ton compte est le tien : tu y gères aussi tes propres projets.
           Ton pseudo est <strong style="color:#4B3FE0;">@{{ handle }}</strong> : c’est avec lui qu’on te confiera des tâches.
         </td></tr>
         <tr><td style="padding-bottom:24px;">

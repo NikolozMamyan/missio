@@ -29,7 +29,7 @@ export function ProjectMembers({ m, a, pr, variant }: { m: Model; a: Actions; pr
           <span className="team-row-info">
             <span className="fw600 ellipsis">{p.isMe ? `${p.full} (toi)` : p.full}</span>
             <span className="t-muted fs-125 ellipsis">
-              @{p.handle}{p.external ? ' · hors équipe' : ''}{p.iri === pr.createdBy ? ' · créateur du projet' : ''}{p.invited ? ' · invitation en attente' : ''}
+              @{p.handle}{p.iri === pr.createdBy ? ' · créateur du projet' : ''}{p.invited ? ' · invitation en attente' : ''}
             </span>
           </span>
           {on && canRemove(p) && (

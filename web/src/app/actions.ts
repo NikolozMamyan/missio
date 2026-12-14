@@ -336,7 +336,7 @@ export function useActions(m: Model) {
         try {
           await api(`/team/members/${p.id}`, { method: 'DELETE' })
           await Promise.all([qc.invalidateQueries({ queryKey: K.users }), qc.invalidateQueries({ queryKey: K.tasks }), qc.invalidateQueries({ queryKey: K.projects })])
-          flash(p.invited ? `Invitation de ${p.email} annulée` : `${p.full} a quitté l’équipe · son compte Missio est conservé`)
+          flash(p.invited ? `Invitation de ${p.email} annulée` : `${p.full} a quitté tes projets · son compte Missio est conservé`)
         } catch (e) {
           fail(e)
         }

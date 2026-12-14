@@ -33,9 +33,8 @@ export function TeamPanel({ m, a, variant }: { m: Model; a: Actions; variant: 'm
   const [links, setLinks] = useState<Record<string, string>>({})
   const [confirm, setConfirm] = useState<string | null>(null)
   const isAdmin = m.me.role === 'admin'
-  const members = m.people.filter((p) => !p.invited && !p.external)
-  const invited = m.people.filter((p) => p.invited && !p.external)
-  const external = m.people.filter((p) => p.external)
+  const members = m.people.filter((p) => !p.invited)
+  const invited = m.people.filter((p) => p.invited)
   const close = () => set({ showTeam: false })
 
   const newLink = async (p: Person) => {
@@ -59,13 +58,13 @@ export function TeamPanel({ m, a, variant }: { m: Model; a: Actions; variant: 'm
             <Icon name="mail" size={14} />Renvoyer l’invitation
           </button>
         )}
-        {isAdmin && !p.isMe && !p.external && (confirm === p.iri ? (
+        {isAdmin && !p.isMe && (confirm === p.iri ? (
           <span className="row-8">
             <button type="button" className="btn btn-outline btn-sm t-danger" onClick={() => void a.removeMember(p)}>Retirer</button>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirm(null)}>Annuler</button>
           </span>
         ) : (
-          <button type="button" className="icon-btn icon-btn-36 t-muted" aria-label={p.invited ? `Annuler l’invitation de ${p.email}` : `Retirer ${p.full} de l’équipe`} onClick={() => setConfirm(p.iri)}>
+          <button type="button" className="icon-btn icon-btn-36 t-muted" aria-label={p.invited ? `Annuler l’invitation de ${p.email}` : `Retirer ${p.full} de ton équipe`} onClick={() => setConfirm(p.iri)}>
             <Icon name="trash" size={16} />
           </button>
         ))}
@@ -73,8 +72,8 @@ export function TeamPanel({ m, a, variant }: { m: Model; a: Actions; variant: 'm
       {confirm === p.iri && (
         <span className="t-danger fs-125">
           {p.invited
-            ? 'L’invitation sera annulée.'
-            : 'Son compte est conservé : il quitte l’équipe et ses projets, et ses tâches de l’équipe ne lui sont plus attribuées.'}
+            ? 'L’invitation sera annulée et la personne retirée de tes projets.'
+            : 'Son compte est conservé : la personne quitte tes projets et leurs tâches ne lui sont plus attribuées.'}
         </span>
       )}
       {links[p.iri] && <LinkField url={links[p.iri]} />}
@@ -94,13 +93,7 @@ export function TeamPanel({ m, a, variant }: { m: Model; a: Actions; variant: 'm
           <span className="t-muted fs-125">Un nouveau lien remplace le précédent.</span>
         </div>
       )}
-      {external.length > 0 && (
-        <div className="stack-10">
-          <h3 className="section-label">Hors équipe · {external.length}</h3>
-          {external.map(row)}
-          <span className="t-muted fs-125">Ils ont leur propre compte et partagent un ou plusieurs projets avec toi. Gère-les depuis « Membres » de chaque projet.</span>
-        </div>
-      )}
+      <span className="t-muted fs-125">Chacun a son propre compte : tu vois les personnes que tu as invitées, celle qui t’a invité·e et celles avec qui tu partages un projet.</span>
       {m.canEdit && (
         <button type="button" className="btn btn-dashed" onClick={() => set({ showInvite: true, inviteProjects: [] })}>
           <Icon name="mail" size={16} />Inviter par e-mail

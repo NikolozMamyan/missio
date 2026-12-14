@@ -9,6 +9,7 @@ use App\Entity\Project;
 use App\Entity\User;
 use App\Enum\MemberRole;
 use App\Service\Notifier;
+use App\Service\TeamFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -23,9 +24,9 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Invites colleagues by e-mail. A new address becomes a pending member of the team
- * (assignable with @pseudo) and receives a link to choose a password. An address that
- * already has an account (any team) simply joins the chosen projects.
+ * Invites people by e-mail. A new address gets a pending account with a workspace of its own
+ * (nobody is put into the inviter's team), joins the chosen projects and receives a link to choose
+ * a password. An address that already has an account simply joins the chosen projects.
  */
 #[Route('/api/team', format: 'json')]
 #[IsGranted('ROLE_MEMBER')]
@@ -38,6 +39,7 @@ final class InvitationController extends AbstractController
         private readonly MailerInterface $mailer,
         private readonly LoggerInterface $logger,
         private readonly Notifier $notifier,
+        private readonly TeamFactory $factory,
         #[Autowire('%env(FRONT_URL)%')] private readonly string $frontUrl,
         #[Autowire('%env(MAILER_FROM)%')] private readonly string $mailFrom,
         #[Autowire('%env(MAILER_DSN)%')] private readonly string $mailerDsn,
@@ -89,12 +91,12 @@ final class InvitationController extends AbstractController
                 continue;
             }
 
+            // Admin of their own workspace (a guest stays a guest: projects they are invited to only).
             $user = (new User())
-                ->setTeam($me->getTeam())
                 ->setEmail($email)
                 ->setHandle(trim((string) ($row['handle'] ?? '')))
                 ->setFullName((string) ($row['fullName'] ?? ''))
-                ->setRole($role)
+                ->setRole($role === MemberRole::Guest ? MemberRole::Guest : MemberRole::Admin)
                 ->setAvatar($memberCount + $i + 1);
 
             $violations = $validator->validate($user);
@@ -110,6 +112,7 @@ final class InvitationController extends AbstractController
 
         $result = [];
         foreach ($created as $user) {
+            $user->setTeam($this->factory->space($user->getFullName()));
             $this->em->persist($user);
             $invitation = new Invitation($user, $me);
             $this->em->persist($invitation);
@@ -146,8 +149,9 @@ final class InvitationController extends AbstractController
     {
         /** @var User $me */
         $me = $this->getUser();
-        $user = $this->em->getRepository(User::class)->findOneBy(['id' => $id, 'team' => $me->getTeam()]);
-        if (!$user || !$user->isPending()) {
+        $user = $this->em->getRepository(User::class)->find($id);
+        $mine = $user && ($user->getTeam() === $me->getTeam() || $this->em->getRepository(Invitation::class)->count(['user' => $user, 'invitedBy' => $me]) > 0);
+        if (!$mine || !$user->isPending()) {
             return new JsonResponse(['detail' => 'Aucune invitation en attente pour ce membre.'], 404);
         }
         foreach ($this->em->getRepository(Invitation::class)->findBy(['user' => $user]) as $old) {
@@ -164,7 +168,8 @@ final class InvitationController extends AbstractController
     private function send(User $user, Invitation $invitation, User $me): array
     {
         $url = rtrim($this->frontUrl, '/') . '/invitation/' . $invitation->getToken();
-        $team = $user->getTeam()?->getName();
+        $team = implode(', ', array_map(fn (Project $p) => $p->getName(), $this->em->createQuery('SELECT p FROM ' . Project::class . ' p WHERE :u MEMBER OF p.members ORDER BY p.name')
+            ->setParameter('u', $user)->getResult()));
 
         // With the null transport nothing leaves the server: say so, the inviter shares the link by hand.
         $sent = false;

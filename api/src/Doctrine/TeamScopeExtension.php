@@ -8,6 +8,7 @@ use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
 use App\Entity\Activity;
 use App\Entity\Comment;
+use App\Entity\Invitation;
 use App\Entity\Project;
 use App\Entity\Section;
 use App\Entity\Stage;
@@ -21,7 +22,8 @@ use Symfony\Bundle\SecurityBundle\Security;
 /**
  * Every API read (collections, items and IRIs sent in request bodies) is scoped to the logged-in user:
  * the projects they belong to (any team: people are invited into projects across teams) and their content,
- * their own tasks without a project, their team's members and the people they share a project with.
+ * their own tasks without a project, their workspace's members, the people they share a project with
+ * and those they invited or were invited by.
  */
 final class TeamScopeExtension implements QueryCollectionExtensionInterface, QueryItemExtensionInterface
 {
@@ -62,10 +64,13 @@ final class TeamScopeExtension implements QueryCollectionExtensionInterface, Que
                 $qb->andWhere("$root = :$teamParam")->setParameter($teamParam, $user->getTeam());
                 return;
             case User::class:
-                // Own team, plus people met in a shared project (who may come from another team).
+                // Own workspace, people met in a shared project, and those one invited or was invited by.
                 $sp = $names->generateJoinAlias('shared');
+                $iv = $names->generateJoinAlias('invite');
                 $qb->andWhere("$root.team = :$teamParam OR EXISTS (SELECT $sp.id FROM " . Project::class . " $sp"
-                    . " WHERE :$meParam MEMBER OF $sp.members AND $root MEMBER OF $sp.members)")
+                    . " WHERE :$meParam MEMBER OF $sp.members AND $root MEMBER OF $sp.members)"
+                    . " OR EXISTS (SELECT $iv.id FROM " . Invitation::class . " $iv"
+                    . " WHERE ($iv.user = $root AND $iv.invitedBy = :$meParam) OR ($iv.user = :$meParam AND $iv.invitedBy = $root))")
                     ->setParameter($meParam, $user)->setParameter($teamParam, $user->getTeam());
                 return;
             case Stage::class:
